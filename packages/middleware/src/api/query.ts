@@ -118,12 +118,9 @@ export abstract class clQuery<DynamicSourceType> implements IQuery<DynamicSource
 // The clQueryTrends class extends the clQuery class and provides a specific implementation for the "Trends" query.
 export class clQuerySlug extends clQuery<TslugsSource> {
   includeSector: boolean;
-
   constructor(iContentType: string, includeSector = false) {
     super(iContentType);
-
     this.includeSector = includeSector;
-
     // Regenerate queries after includeSector is initialized
     this.query = this.getQuery();
     this.versionQuery = this.getVersionQuery();
@@ -136,8 +133,7 @@ export class clQuerySlug extends clQuery<TslugsSource> {
           slug
           ${this.includeSector ? "sector" : ""}
         }
-      }
-    `;
+      }`;
   }
 }
 
