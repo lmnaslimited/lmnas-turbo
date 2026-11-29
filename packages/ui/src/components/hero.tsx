@@ -34,9 +34,7 @@ export default function Hero({
       <span>{iText}</span>
     </div>
   );
-
-  console.log("idHero sector label", idHero.sectorLabel);
-
+  
   /**
    * Displays a list of features.
    */
