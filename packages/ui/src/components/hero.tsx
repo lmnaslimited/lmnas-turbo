@@ -116,11 +116,9 @@ export default function Hero({
     if (!selectedSector) return null;
 
     return (
-      <div className="flex flex-col gap-2">
-        {/* Label outside details */}
+<div className="flex flex-row flex-wrap items-center gap-4">        {/* Label outside details */}
         {idHero.sectorLabel && (
-          <span className="text-md font-semibold text-gray-900 pb-2">
-            {idHero.sectorLabel}
+<span className="text-md font-semibold text-gray-900">            {idHero.sectorLabel}
           </span>
         )}
 
