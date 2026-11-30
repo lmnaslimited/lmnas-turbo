@@ -117,16 +117,23 @@ export abstract class clQuery<DynamicSourceType> implements IQuery<DynamicSource
 
 // The clQueryTrends class extends the clQuery class and provides a specific implementation for the "Trends" query.
 export class clQuerySlug extends clQuery<TslugsSource> {
-  constructor(iContentType: string) {
+  includeSector: boolean;
+  constructor(iContentType: string, includeSector = false) {
     super(iContentType);
+    this.includeSector = includeSector;
+    // Regenerate queries after includeSector is initialized
+    this.query = this.getQuery();
+    this.versionQuery = this.getVersionQuery();
   }
+
   getQuery(): string {
     return `
-    query Slugs {
-      ${this.contentType} {
-        slug
-      }
-    }`;
+      query Slugs {
+        ${this.contentType} {
+          slug
+          ${this.includeSector ? "sector" : ""}
+        }
+      }`;
   }
 }
 
@@ -2091,7 +2098,8 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
   getVersionQuery(): string {
     return `  query Products($locale: I18NLocaleCode, $filters: ProductFiltersInput, $status: PublicationStatus) {
   ${this.contentType}(locale: $locale, filters: $filters, status: $status) {
-    slug
+    slug  
+    sector
     heroSection {
       heading {
         title
@@ -2109,6 +2117,12 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         source
         alternate
       }
+      sectorDropdown {
+        label
+        href
+        sector
+      }
+      sectorLabel
     }
     problemsHeader {
       title
