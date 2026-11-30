@@ -38,15 +38,17 @@ export interface ItargetType {}
 
 export type TslugsSource = {
   [key: string]: {
-    slug: string
-  }[]
-}
+    slug: string;
+    sector?: "generic" | "transformers" | "food-processing";
+  }[];
+};
 
 export type TslugsTarget = Tslug[]
 
 export type Tslug = {
-  slug: string
-}
+  slug: string;
+  sector?: "generic" | "transformers" | "food-processing";
+};
 
 export type Tcontext = {
   blogsLocale2?: string
@@ -191,6 +193,12 @@ export type Tbutton = {
   description?: string
 }
 
+export type TsectorOption = {
+  label: string
+  href: string
+  sector: string
+}
+
 export type Tsubtitle = {
   startTime: string
   endTime: string
@@ -220,6 +228,8 @@ export type TheroSection = {
   description?: string
   buttons: Tbutton[]
   image?: Timage
+  sectorDropdown?: TsectorOption[]
+  sectorLabel?: string;
 }
 
 type TtechStack = {
@@ -839,6 +849,7 @@ export type TproductsPageTarget = {
 }
 export type Tproducts = {
   slug: string
+  sector: "generic" | "transformers" | "food-processing"
   heroSection: TheroSection
   problemsHeader: Theader
   problemsSection: TcalloutProps
