@@ -18,64 +18,136 @@ import {
   TeventPageSource,
   TformsPageSource,
   TsubtitleSource,
+
+  // HEAD additions
   TbenefitQuestionsPageSource,
   TbenefitChat,
   TbenefitPdfContent,
-} from "../types"
-import { client } from "../lib/apollo-client"
-import { gql } from "@apollo/client"
 
+  // main additions
+  TblogPageSource,
+  TblogArticleSource,
+  TbannerSource,
+  TLoginSource,
+  TEnvSource,
+} from "../types";
+
+import { client } from "../lib/apollo-client";
+import { gql } from "@apollo/client";
+import { PostHog } from "posthog-node";
+
+const posthog = new PostHog(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
+  host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+});
 // The clQuery class implements the Iquery interface and provides a base implementation for executing GraphQL queries.
-export abstract class clQuery<DynamicSourceType>
-  implements IQuery<DynamicSourceType>
-{
-  query: string
-  contentType: string
-  locale: string
-  variables?: Record<string, any>
+export abstract class clQuery<DynamicSourceType> implements IQuery<DynamicSourceType> {
+  query: string;
+  versionQuery: string;
+  contentType: string;
+  locale: string;
+  variables?: Record<string, any>;
   // The getQuery method is abstract and must be implemented by subclasses to return the actual GraphQL query string.
-  abstract getQuery(): string
+  abstract getQuery(): string;
+
+  // ADD to include authorization for
+  // certain content type, when required
+  protected authRequired = false;
+
+  // By default, the version query is the changable query.
+  // if version query fails, the standard query will be executed.
+  getVersionQuery(): string {
+    return this.getQuery();
+  }
 
   async executeQuery(): Promise<DynamicSourceType> {
-    // Set params of the query
-    // this.setVariables({locale: this.locale})
+    try {
+      // first try the version query
+      return await this.fetchQuery(this.versionQuery);
+    } catch (versionError) {
+      try {
+        console.dir(versionError, { depth: null });
+        posthog.captureException(versionError, undefined, {
+          location: "clQuery.executeQuery",
+          contentType: this.contentType,
+          queryType: "versionQuery",
+          operation: "executeQuery",
+        });
+  
+        await posthog.flush();
+      } catch {}
+  
+      if (this.versionQuery !== this.query) {
+        try {
+          // Try the stable standard query if the version query is different
+          return await this.fetchQuery(this.query);
+        } catch (fallbackError) {
+          console.log("fallback query exception")
+          console.dir(fallbackError, { depth: null });
+          throw fallbackError;
+        }
+      }
+  
+      throw versionError;
+    }
+  }
+
+  private async fetchQuery(query: string): Promise<DynamicSourceType> {
     const { data } = await client.query({
       query: gql`
-        ${this.query}
+        ${query}
       `,
       variables: this.variables || {},
       fetchPolicy: "no-cache",
-    })
-    return data as DynamicSourceType
+      // include authoriztaion only for
+      // sensitive content type
+      // using authRequired attr
+      context: this.authRequired
+      ? {
+          headers: {
+            Authorization: `Bearer ${process.env.STRAPI_TOKEN}`,
+          },
+        }
+      : undefined,
+    });
+    return data as DynamicSourceType;
   }
+
   setVariables(variables: Record<string, any>): void {
-    this.variables = variables
+    this.variables = variables;
   }
   constructor(iContentType: string) {
-    this.contentType = iContentType
-    this.locale = "en"
-    this.query = this.getQuery()
+    this.contentType = iContentType;
+    this.locale = "en";
+    this.query = this.getQuery();
+    this.versionQuery = this.getVersionQuery();
   }
 }
 
 // The clQueryTrends class extends the clQuery class and provides a specific implementation for the "Trends" query.
 export class clQuerySlug extends clQuery<TslugsSource> {
-  constructor(iContentType: string) {
-    super(iContentType)
+  includeSector: boolean;
+  constructor(iContentType: string, includeSector = false) {
+    super(iContentType);
+    this.includeSector = includeSector;
+    // Regenerate queries after includeSector is initialized
+    this.query = this.getQuery();
+    this.versionQuery = this.getVersionQuery();
   }
+
   getQuery(): string {
     return `
-    query Slugs {
-      ${this.contentType} {
-        slug
-      }
-    }`
+      query Slugs {
+        ${this.contentType} {
+          slug
+          ${this.includeSector ? "sector" : ""}
+        }
+      }`;
   }
 }
 
 export class clQueryGlobalMeta extends clQuery<TnavbarSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -113,13 +185,13 @@ export class clQueryGlobalMeta extends clQuery<TnavbarSource> {
       manifest
       schemaData
   }
-}`
+}`;
   }
 }
 
 export class clQueryNavbar extends clQuery<TnavbarSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -142,6 +214,12 @@ export class clQueryNavbar extends clQuery<TnavbarSource> {
       description
       icon
     }
+    accelerator {
+      label
+      href
+      description
+      icon
+    }
     industry {
       label
       href
@@ -158,13 +236,72 @@ export class clQueryNavbar extends clQuery<TnavbarSource> {
       icon
     }
   }
-}`
+}`;
+  }
+
+  // version query for navbar, included profileSettings
+  getVersionQuery(): string {
+    return `
+  query Navbar($locale: I18NLocaleCode, $status: PublicationStatus) {
+  ${this.contentType}(locale: $locale, status: $status) {
+    locale
+    logo {
+      label
+      href
+    }
+    menu {
+      label
+      href
+      icon
+    }
+    product {
+      label
+      href
+      description
+      icon
+    }
+    accelerator {
+      label
+      href
+      description
+      icon
+    }
+    industry {
+      label
+      href
+      description
+      icon
+    }
+    more {
+      label
+      href
+    }
+    language {
+      label
+      description
+      icon
+    }
+    profileSettings {
+      label
+      href
+      description
+      icon
+    }
+  }
+  loginAndSignUp(status: $status, locale: $locale) {
+    TestUserAllowed {
+      label
+      value
+    }
+    OnlyInTestingPhase
+  }
+}`;
   }
 }
 
 export class clQueryFooter extends clQuery<TfooterSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -208,13 +345,13 @@ export class clQueryFooter extends clQuery<TfooterSource> {
         icon
       }
     }
-  }`
+  }`;
   }
 }
 
 export class clQueryHome extends clQuery<ThomePageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -302,6 +439,61 @@ export class clQueryHome extends clQuery<ThomePageSource> {
         icon
       }
     }
+    problemSolutionHeader {
+      title
+      subtitle
+      highlight
+      badge
+    }
+
+    problemSolutionSection {
+      mainProblems {
+        title
+        subtitle
+        highlight
+        badge
+        subProblems {
+          title
+          description
+          solutionTitle
+          solutionDescription
+          button {
+            label
+            href
+            icon
+            formMode
+            description
+            variant
+          }
+        }
+      }
+    }
+    productArchitectureHeader {
+      title
+      subtitle
+      highlight
+      badge
+    }
+    productArchitectureSection {
+      category
+      title
+      subtitle
+      products {
+        title
+        subtitle
+        highlight
+        badge
+        href
+          buttons {
+            icon
+            formMode
+            description
+            label
+            href
+            variant
+          }
+        }
+      }
     trendingNowSection {
       header {
         title
@@ -317,27 +509,30 @@ export class clQueryHome extends clQuery<ThomePageSource> {
         variant
       }
     }
-    testimonials {
-      header {
-        title
-        subtitle
+      testimonials {
+        header {
+          title
+          subtitle
+          }
+        avatar {
+          svg
+          alternate
+          source
+        }
+        avatarDetails {
+          icon
+          label
+          description
+          type
+        }
+        image {
+          svg
+          alternate
+          source
+        }
+        tag
+        category
       }
-      avatar {
-        svg
-        alternate
-        source
-      }
-      avatarDetails {
-        icon
-        label
-        description
-      }
-      image {
-        svg
-        alternate
-        source
-      }
-    }
     successClients {
       svg
       source
@@ -371,13 +566,13 @@ export class clQueryHome extends clQuery<ThomePageSource> {
       schemaData
     }
   }
-}`
+}`;
   }
 }
 
 export class clQueryTrends extends clQuery<TtrendsPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -476,13 +671,13 @@ export class clQueryTrends extends clQuery<TtrendsPageSource> {
       schemaData
     }
   }
-}`
+}`;
   }
 }
 
 export class clQueryCareer extends clQuery<TcareerPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -625,13 +820,13 @@ export class clQueryCareer extends clQuery<TcareerPageSource> {
       schemaData
     }
   }
-}`
+}`;
   }
 }
 
 export class clQueryAboutUs extends clQuery<TaboutUsPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -742,13 +937,123 @@ export class clQueryAboutUs extends clQuery<TaboutUsPageSource> {
       schemaData
     }
   }
-}`
+}`;
   }
-}
+  getVersionQuery(): string {
+  return `
+  query AboutUs($locale: I18NLocaleCode, $status: PublicationStatus, $pagination: PaginationArg) {
+  ${this.contentType}(locale: $locale, status: $status) {
+    heroSection {
+      heading {
+        title
+        subtitle
+      }
+      description
+      highlight {
+        label
+      }
+    }
+    valuesSectionHeaderFooter {
+      header {
+        title
+        subtitle
+        badge
+      }
+      title
+    }
+    valuesSection {
+      title
+      subtitle
+      highlight
+      badge
+    }
+    previousYears(pagination: $pagination) {
+      label
+      icon
+      description
+    }
+    currentAndBeyondYears {
+      heading {
+        title
+        subtitle
+        highlight
+      }
+      highlight {
+        label
+      }
+    }
+    timeLineHeader {
+      title
+      subtitle
+    }
+    testimonialHeader {
+      title
+      subtitle
+    }
+    testimonalCard {
+      header {
+        subtitle
+      }
+      image {
+        svg
+        alternate
+      }
+      avatar {
+        source
+        alternate
+      }
+      avatarDetails {
+        label
+        description
+      }
+    }
+    ctaSection {
+      header {
+        title
+        subtitle
+      }
+      title
+      buttons {
+        icon
+        label
+        href
+        formMode
+      }
+    }
+    metaData {
+      title
+      description
+      keywords {
+        description
+      }
+      canonical
+      ogTitle
+      ogDescription
+      ogUrl
+      ogType
+      ogSiteName
+      ogLocale
+      ogImages {
+        url
+        width
+        height
+        alt
+      }
+      twitterCard
+      twitterTitle
+      twitterDescription
+      twitterImage 
+      twitterCreator
+      category
+      schemaData
+    }
+  }
+}`;
+}}
 
 export class clQueryPricing extends clQuery<TpricingPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -939,13 +1244,205 @@ query Pricing($locale: I18NLocaleCode, $status: PublicationStatus) {
       schemaData
     }
   }
-}`
+}`;
+  }
+
+  getVersionQuery(): string {
+    return `
+query Pricing($locale: I18NLocaleCode, $status: PublicationStatus) {
+  ${this.contentType}(locale: $locale, status: $status) {
+    heroSection {
+      heading {
+        title
+        subtitle
+      }
+      description
+      buttons {
+        label
+        href
+        variant
+        icon
+        formMode
+      }
+    }
+    problemSection {
+      header {
+        title
+        subtitle
+      }
+      list {
+        icon
+        label
+        description
+      }
+      title
+      buttons {
+        label
+        href
+        formMode
+        variant
+        icon
+      }
+    }
+    planHeader {
+      title
+      badge
+      subtitle
+    }
+    planSection {
+      tableHead
+      pricingPlans {
+        name
+        users
+        warranty
+        support
+        maintenance
+        db
+        consulting
+      }
+      features {
+        label
+      }
+    }
+    planFooter {
+      title
+      header {
+        title
+        subtitle
+      }
+      buttons {
+        label
+        href
+        variant
+        formMode
+        icon
+      }
+      list {
+        label
+      }
+    }
+    testimonialHeader {
+      header {
+        title
+      }
+      buttons {
+        label
+        href
+        icon
+      }
+    }
+    testimonialSection {
+      header {
+        title
+        subtitle
+      }
+      avatar {
+        source
+        alternate
+      }
+      avatarDetails {
+        label
+        description
+      }
+    }
+    faqSection {
+      heading {
+        title
+        subtitle
+        badge
+      }
+      point {
+        label
+        description
+      }
+    }
+    guideHeader {
+      title
+      subtitle
+      badge
+    }
+    guideCategories {
+      label
+    }
+    guideTableHeader {
+      label
+    }
+    guideSection {
+      badge
+      title
+      highlight
+      subtitle
+    }
+    guideFooter {
+      header {
+        title
+        subtitle
+      }
+      buttons {
+        label
+        href
+        icon
+        formMode
+        variant
+      }
+    }
+    guideCallout {
+      highlight
+      subtitle
+      badge
+  }
+  ctaSection {
+    heading {
+        title
+        subtitle
+        badge
+      }
+      description
+      buttons {
+        description
+        label
+        href
+        formMode
+        variant
+        icon
+    }
+  }
+    json
+  metaData {
+      title
+      description
+      keywords {
+        description
+      }
+      canonical
+      ogTitle
+      ogDescription
+      ogUrl
+      ogType
+      ogSiteName
+      ogLocale
+      ogImages {
+        url
+        width
+        height
+        alt
+      }
+      twitterCard
+      twitterTitle
+      twitterDescription
+      twitterImage
+      twitterCreator
+      category
+      schemaData
+    }
+  }
+}`;
   }
 }
 
 export class clQueryContact extends clQuery<TcontactSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -1050,6 +1547,8 @@ export class clQueryContact extends clQuery<TcontactSource> {
   }
   forms(filters: $filters) {
     title
+    navNext
+    navPrevious
     terms {
       label
       href
@@ -1074,13 +1573,13 @@ export class clQueryContact extends clQuery<TcontactSource> {
     }
     policyDescription
   }
-}`
+}`;
   }
 }
 
 export class clQueryEvent extends clQuery<TeventPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -1124,18 +1623,18 @@ export class clQueryEvent extends clQuery<TeventPageSource> {
       schemaData
     }
   }
-}`
+}`;
   }
 }
 
 export class clQuerySolution extends clQuery<TsolutionPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
     return `
-  query Solution($locale: I18NLocaleCode,$caseStudiesLocale2: I18NLocaleCode, $caseStudiesFilters2: CaseStudyFiltersInput, $status: PublicationStatus) {
+  query Solution($locale: I18NLocaleCode,$caseStudiesLocale2: I18NLocaleCode, $caseStudiesFilters2: CaseStudyFiltersInput, $status: PublicationStatus, $pagination: PaginationArg) {
   solution(locale: $locale, status: $status) {
   heroSection {
       heading {
@@ -1358,7 +1857,7 @@ export class clQuerySolution extends clQuery<TsolutionPageSource> {
       schemaData
     }
   }
-  caseStudies(locale: $caseStudiesLocale2, filters: $caseStudiesFilters2, status: $status) {
+  caseStudies(locale: $caseStudiesLocale2, filters: $caseStudiesFilters2, status: $status, pagination: $pagination) {
     solutionSection {
       successCard {
         header {
@@ -1387,13 +1886,13 @@ export class clQuerySolution extends clQuery<TsolutionPageSource> {
       alternate
     }
   }
-}`
+}`;
   }
 }
 
 export class clQueryProducts extends clQuery<TproductsPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -1602,13 +2101,248 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
       schemaData
     }
   }
+}`;
+  }
+  // ========================================================== VERSION QUERY FOR PRODUCTS ==============================================================
+  getVersionQuery(): string {
+    return `  query Products($locale: I18NLocaleCode, $filters: ProductFiltersInput, $status: PublicationStatus) {
+  ${this.contentType}(locale: $locale, filters: $filters, status: $status) {
+    slug  
+    sector
+    heroSection {
+      heading {
+        title
+        subtitle
+        badge
+      }
+      buttons {
+        label
+        href
+        formMode
+        variant
+        icon
+      }
+      image {
+        source
+        alternate
+      }
+      sectorDropdown {
+        label
+        href
+        sector
+      }
+      sectorLabel
+    }
+    problemsHeader {
+      title
+      subtitle
+    }
+    problemsSection {
+      title
+      list {
+        icon
+        label
+        description
+      }
+      header {
+        title
+        subtitle
+      }
+      buttons {
+        variant
+        label
+        href
+        formMode
+        icon
+      }
+    }
+    solutionsHeaderFooter {
+      header {
+        title
+        subtitle
+      }
+      buttons {
+        label
+        href
+        variant
+        formMode
+      }
+    }
+    solutionsCard {
+      header {
+        title
+        subtitle
+      }
+      buttons {
+        label
+        href
+      }
+    }
+    guideSectionHeaderFooter {
+      header {
+        title
+      }
+      title
+      buttons {
+        label
+        href
+        formMode
+        variant
+        icon
+      }
+    }
+    guideFeature {
+      highlight {
+        icon
+        label
+      }
+      heading {
+        title
+        subtitle
+      }
+      buttons {
+        label
+        href
+      }
+      image {
+        svg
+        source
+        alternate
+        sourceId
+      }
+    }
+    youtubeVideoHeader {
+        title
+        subtitle
+        highlight
+        badge
+    }
+
+    youtubeVideoSection {
+        source
+        alternate
+        svg
+        sourceId
+    }
+    successStoryHeaderFooter {
+      header {
+        title
+      }
+      title
+      subtitle
+      buttons {
+        label
+        href
+        formMode
+        variant
+        icon
+      }
+    }
+    successStoryCard {
+      header {
+        subtitle
+      }
+      avatar {
+        source
+        alternate
+      }
+      link {
+        label
+      }
+    }
+    successStoryHighlight {
+      label
+      description
+    }
+    pricingSectionHeaderFooter {
+      header {
+        title
+        subtitle
+        badge
+      }
+      title
+      subtitle
+      buttons {
+        label
+        href
+        formMode
+        variant
+        icon
+      }
+    }
+    pricingHighlight {
+      header {
+        title
+        subtitle
+        badge
+      }
+      list {
+        label
+        description
+      }
+    }
+    faqSection {
+      title
+      list {
+        label
+        description
+      }
+    }
+    ctaSectionHeader {
+      title
+      subtitle
+      badge
+    }
+    ctaSection {
+      header {
+        title
+        subtitle
+      }
+      title
+      subtitle
+      buttons {
+        label
+        href
+        variant
+        formMode
+        icon
+      }
+    }
+    metaData {
+      title
+      description
+      keywords {
+        description
+      }
+      canonical
+      ogTitle
+      ogDescription
+      ogUrl
+      ogType
+      ogSiteName
+      ogLocale
+      ogImages {
+        url
+        width
+        height
+        alt
+      }
+      twitterCard
+      twitterTitle
+      twitterDescription
+      twitterImage
+      twitterCreator
+      category
+      schemaData
+    }
+  }
 }`
   }
 }
 
 export class clQueryForms extends clQuery<TformsPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -1622,6 +2356,8 @@ export class clQueryForms extends clQuery<TformsPageSource> {
     showTerms
     successMessage
     successTitle
+    navNext
+    navPrevious
     verifiedMessage {
       label
       description
@@ -1657,13 +2393,13 @@ export class clQueryForms extends clQuery<TformsPageSource> {
       validationMessage
     }
   }
-}`
+}`;
   }
 }
 
 export class clQueryIndustries extends clQuery<TindustriesPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -1841,13 +2577,195 @@ export class clQueryIndustries extends clQuery<TindustriesPageSource> {
       }
     }
   }
-}`
+}`;
   }
+  getVersionQuery(): string {
+    return `query Industries($locale: I18NLocaleCode, $filters: IndustryFiltersInput, $caseStudiesLocale2: I18NLocaleCode, $caseStudiesFilters2: CaseStudyFiltersInput, $status: PublicationStatus) {
+  ${this.contentType}(locale: $locale, filters: $filters, status: $status) {
+    name
+    slug
+    heroSection {
+      heading {
+        title
+        subtitle
+        highlight
+        badge
+      }
+      highlight {
+        label
+        icon
+      }
+      image {
+       source
+        alternate
+      }
+      buttons {
+        formMode
+        href
+        icon
+        label
+        variant
+      }
+    }
+    problemSection {
+      header {
+        highlight
+        title
+        subtitle
+      }
+      list {
+        icon
+        label
+        description
+      }
+      title
+      subtitle
+      buttons {
+        label
+        href
+        variant
+        formMode
+        icon
+      }
+    }
+    featuresSectionHeader {
+      title
+      subtitle
+    }
+    feature {
+      header {
+        title
+        subtitle
+      }
+      image {
+        source
+        alternate
+      }
+      card {
+        header {
+          title
+          subtitle
+        }
+        buttons {
+          label
+          href
+          icon
+        }
+      }
+    }
+    allFeatureHeader {
+      title
+      highlight
+      badge
+    }
+    allFeatureCard {
+      header {
+        title
+        subtitle
+      }
+      image {
+        svg
+        alternate
+      }
+      category
+      link {
+        label
+        href
+      }
+    }
+    cta {
+      header {
+        title
+        subtitle
+      }
+      list {
+        icon
+        label
+        description
+      }
+      title
+      buttons {
+        label
+        formMode
+        icon
+      }
+    }
+    faqSection {
+      title
+      list {
+        label
+        description
+      }
+    }
+    successStoryHeaderFooter {
+      header {
+        title
+        subtitle
+      }
+      title
+      buttons {
+        label
+        formMode
+      }
+      list {
+        label
+        description
+      }
+    }
+    metaData {
+      title
+      description
+      keywords {
+        description
+      }
+      canonical
+      ogTitle
+      ogDescription
+      ogUrl
+      ogType
+      ogSiteName
+      ogLocale
+      ogImages {
+        url
+        width
+        height
+        alt
+      }
+      twitterCard
+      twitterTitle
+      twitterDescription
+      twitterImage
+      twitterCreator
+      category
+      schemaData
+    }
+  }
+  caseStudies(locale: $caseStudiesLocale2, filters: $caseStudiesFilters2, status: $status) {
+    solutionSection {
+      successCard {
+        header {
+        title
+        subtitle
+      }
+      category
+      image {
+        source
+        alternate
+      }
+      buttons {
+        label
+        href
+        icon
+      }
+      }
+    }
+  }
+}`;}
 }
 
 export class clQueryCaseStudies extends clQuery<TcaseStudiesPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -1969,6 +2887,26 @@ export class clQueryCaseStudies extends clQuery<TcaseStudiesPageSource> {
     conclusion {
       subtitle
     }
+     pdfDownloadContent {
+      ... on ComponentCorePdfCasestudy {
+        sectionName
+        paragraph
+        image
+      }
+      ... on ComponentCoreCasestudyCta {
+        cta
+        Button {
+          label
+          href
+          description
+        }
+      }
+      ... on ComponentCoreCasestudyTable {
+        type
+        sectionName
+        content
+      }
+    }
   }
   allCaseStudies: caseStudies(locale: $locale,filters: $caseStudiesFilters2, status: $status) {
     solutionSection {
@@ -2009,13 +2947,13 @@ export class clQueryCaseStudies extends clQuery<TcaseStudiesPageSource> {
       }
   }
 }
-`
+`;
   }
 }
 
 export class clQueryTermsAndConditions extends clQuery<TtermsAndConditionsPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -2073,13 +3011,13 @@ export class clQueryTermsAndConditions extends clQuery<TtermsAndConditionsPageSo
       schemaData
     }
   }
-}`
+}`;
   }
 }
 
 export class clQueryPrivacyPolicy extends clQuery<TprivacyPolicyPageSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -2137,7 +3075,7 @@ export class clQueryPrivacyPolicy extends clQuery<TprivacyPolicyPageSource> {
       schemaData
     }
   }
-}`
+}`;
   }
 }
 
@@ -2170,7 +3108,7 @@ export class clQueryBenefitQuestions extends clQuery<TbenefitQuestionsPageSource
 
 export class clQuerySubtitles extends clQuery<TsubtitleSource> {
   constructor(iContentType: string) {
-    super(iContentType)
+    super(iContentType);
   }
 
   getQuery(): string {
@@ -2184,7 +3122,309 @@ export class clQuerySubtitles extends clQuery<TsubtitleSource> {
       text
     }
   }
-}`
+}`;
+  }
+}
+
+export class clQueryBlogHome extends clQuery<TblogPageSource> {
+  constructor(iContentType: string) {
+    super(iContentType);
+  }
+
+  getQuery(): string {
+    return `
+ query Query($locale: I18NLocaleCode, $status: PublicationStatus, $blogsLocale2: I18NLocaleCode, $blogsStatus2: PublicationStatus, $pagination: PaginationArg) {
+   ${this.contentType}(locale: $locale, status: $status) {
+    blogHeader {
+      title
+      subtitle
+      badge
+      highlight
+    }
+    ctaSection {
+      title
+      subtitle
+      buttons {
+        label
+        variant
+        href
+        icon
+        description
+        formMode
+      }
+    }
+    metaData {
+      id
+      title
+      description
+      keywords {
+        description
+      }
+      canonical
+      ogTitle
+      ogDescription
+      ogUrl
+      ogSiteName
+      ogLocale
+      ogImages {
+        url
+        height
+        alt
+        width
+      }
+      twitterTitle
+      twitterDescription
+      twitterCreator
+      twitterCard
+      ogType
+      category
+      twitterImage
+      schemaData
+    }
+  }
+  blogs(locale: $blogsLocale2, status: $blogsStatus2, sort: ["blogHeader.publishingDate:desc"], pagination: $pagination) {
+  featuredBlog
+  slug
+    blogHeader {
+      author
+      blogExert
+      blogTitle
+      category
+      image
+      publishingDate
+    }
+  }
+    authorDetails {
+    authorName
+    imgUrl
+  }
+}
+    `;
+  }
+}
+
+export class clQueryBlogArticle extends clQuery<TblogArticleSource> {
+  constructor(iContentType: string) {
+    super(iContentType);
+  }
+  getQuery(): string {
+    return `
+query Query(
+  $status: PublicationStatus
+  $locale: I18NLocaleCode
+  $filters: BlogFiltersInput
+) {
+
+    ${this.contentType}(
+    status: $status
+    locale: $locale
+    filters: $filters
+  ) {
+    advertisement {
+      buttons {
+        formMode
+        href
+        label
+        variant
+        icon
+      }
+
+      header {
+        title
+        subtitle
+        badge
+      }
+
+      category
+
+      image {
+        source
+        sourceId
+        svg
+        alternate
+      }
+    }
+
+    blogContent
+    blogHeader {
+      author
+      blogExert
+      blogTitle
+      category
+      image
+      publishingDate
+    }
+
+    ctasection {
+      buttons {
+        formMode
+        href
+        icon
+        label
+        variant
+      }
+
+      subtitle
+      title
+    }
+
+    metaData {
+      title
+      description
+
+      keywords {
+        description
+      }
+
+      canonical
+      ogTitle
+      ogDescription
+      ogUrl
+      ogSiteName
+      ogLocale
+
+      ogImages {
+        url
+        width
+        height
+        alt
+      }
+
+      twitterTitle
+      twitterDescription
+      twitterCreator
+      twitterCard
+      ogType
+      category
+      twitterImage
+      schemaData
+    }
+  }
+
+  relatedBlogs: blogs(
+    status: $status
+    locale: $locale
+  ) {
+    blogHeader {
+      blogTitle
+      blogExert
+      category
+      image
+      publishingDate
+    }
+    slug
+  }
+}
+    `;
+  }
+}
+
+export class clQueryBanner extends clQuery<TbannerSource>{
+  constructor(iContentType: string) {
+    super(iContentType);
+  }
+  getQuery(): string {
+    return `
+    query BannerSetting($status: PublicationStatus, $locale: I18NLocaleCode) {
+  ${this.contentType}(status: $status, locale: $locale) {
+    gobalBannerContent {
+      title
+      subtitle
+      buttons {
+        id
+        description
+        label
+        href
+        variant
+      }
+    }
+    forAllPages
+    specificPageControl {
+      title
+      subtitle
+      buttons {
+        icon
+        description
+        label
+        href
+        variant
+      }
+    }
+  }
+}
+    `}
+}
+
+// graphql query for Login and Sign Up data
+export class clQueryLogin extends clQuery<TLoginSource> {
+  constructor(iContentType: string) {
+    super(iContentType);
+  }
+
+  getQuery(): string {
+    return `
+ query LoginAndSignUp($status: PublicationStatus, $locale: I18NLocaleCode) {
+   ${this.contentType}(status: $status, locale: $locale) {
+    usernamePlaceholder
+    usernameLabel
+    signupTitle
+    signupSuccessMessage
+    signupSubtitle
+    signupSubmitButton
+    signupFooterText
+    signupFooterAction
+    signupSubmittingButton
+    passwordPlaceholder
+    passwordLabel
+    loginTitle
+    loginSubtitle
+    loginSubmittingButton
+    loginSubmitButton
+    loginFooterText
+    loginFooterAction
+    emailPlaceholder
+    emailLabel
+    dividerText
+    errDefaultFallback
+    googleButtonText
+    resetTitle
+    resetSubtitle
+    resetSubmitButton
+    resestSubmittingButton
+    resetFooterText
+    resetFooterAction
+    resetPwdSuccessMessage
+    resetLabel
+    signupSuccessTitle
+    resetSuccessTitle
+    redirectButton{
+      label
+      href
+      icon
+    }
+    accessVerifyContent
+    doctypeDetails
+  }
+}`;
+  }
+}
+
+export class clQueryEnv extends clQuery<TEnvSource> {
+  protected authRequired = true;
+  constructor(iContentType: string) {
+    super(iContentType);
+  }
+
+  getQuery(): string {
+    return `
+    query Env($status: PublicationStatus) {
+      ${this.contentType}(status: $status) {
+        url
+        token
+        platformUrl
+        platformToken
+      }
+    }`;
   }
 }
 
@@ -2301,7 +3541,7 @@ export class clQueryBenefitCreatorPdf extends clQuery<TbenefitPdfContent>{
 
 export class clQueryFactory {
   private static queryMap: {
-    [key: string]: new (icontentType: string) => IQuery<any>
+    [key: string]: new (icontentType: string) => IQuery<any>;
   } = {
     navbar: clQueryNavbar,
     footer: clQueryFooter,
@@ -2320,15 +3560,26 @@ export class clQueryFactory {
     event: clQueryEvent,
     forms: clQueryForms,
     globalMeta: clQueryGlobalMeta,
+    
+    // HEAD additions
     benefitQuestions: clQueryBenefitQuestions,
     benefitCreatorChatSetup: clQueryBenefitCreatorChatSetUp,
-    benefitPdfContents: clQueryBenefitCreatorPdf
+    benefitPdfContents: clQueryBenefitCreatorPdf,
+
+    // main additions
+    subtitles: clQuerySubtitles,
+    blogHome: clQueryBlogHome,
+    blogs: clQueryBlogArticle,
+    bannerSetting: clQueryBanner,
+    loginAndSignUp: clQueryLogin,
+    env: clQueryEnv,
+
     // Add more mappings here
-  }
+  };
 
   static createQuery<T extends object>(iContentType: string): IQuery<T> {
-    const QueryClass = this.queryMap[iContentType]
-    if (!QueryClass) throw new Error(`Invalid query type: ${iContentType}`)
-    return new QueryClass(iContentType)
+    const QueryClass = this.queryMap[iContentType];
+    if (!QueryClass) throw new Error(`Invalid query type: ${iContentType}`);
+    return new QueryClass(iContentType);
   }
 }

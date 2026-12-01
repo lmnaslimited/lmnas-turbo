@@ -23,21 +23,29 @@ import {
   navigationMenuTriggerStyle,
 } from "@repo/ui/components/ui/navigation-menu"
 import type { TnavbarTarget, Tbutton } from "@repo/middleware/types"
+import { useAuth } from "./auth/authContext"
+import { ProfileDropdown } from "./profile"
+import { useParams, usePathname } from 'next/navigation';
+import { useApproval } from "./auth/approvalContext"
 
 export default function Navbar({
   idNavbar,
 }: {
   idNavbar: TnavbarTarget
 }): React.ReactElement {
-  // commented because Language is moved to footer
-  // const [Language, fnSetLanguage] = React.useState("en")
+
+  const { locale } = useParams<{ locale: string }>();  //Read the locale (en / de)
+  const LPathname = usePathname(); // Read the current path
+  // Checks if the route matches or ends with '/login' to hide login button
+  const LbHideLoginButton = LPathname?.endsWith('/login');
+
+  const { user, loading, logout } = useAuth();
+  
   const [LMobileProductsOpen, fnSetMobileProductsOpen] = React.useState(false)
   const [LMobileIndustriesOpen, fnSetMobileIndustriesOpen] =
     React.useState(false)
   const [LMobileModeDropdownOpen, fnSetMobileModeDropdownOpen] =
     React.useState(false)
-  // const router = useRouter()
-  // const pathname = usePathname()
   const [LDesktopMenuOpen, fnSetDesktopMenuOpen] = React.useState<
     string | undefined
   >(undefined)
@@ -47,21 +55,6 @@ export default function Navbar({
     const IconComponent = getIconComponent(iconName)
     return <IconComponent className="w-6 h-6" />
   }
-
-  // commented because Language is moved to footer
-  // //middleware
-  // React.useEffect(() => {
-  //   const currentLang = pathname.split("/")[1] // get "en" from /en/trending-now
-  //   fnSetLanguage(currentLang ?? "EN")
-  // }, [pathname])
-
-  // const fnHandleLanguageChange = (newLang: string) => {
-  //   const Segments = pathname.split("/")
-  //   Segments[1] = newLang // replace language segment
-  //   const NewPath = Segments.join("/")
-  //   fnSetLanguage(newLang)
-  //   router.push(NewPath) // navigate to new lang route
-  // }
 
   React.useEffect(() => {
     const fnHandleScroll = () => {
@@ -89,16 +82,23 @@ export default function Navbar({
       window.removeEventListener("touchstart", fnHandleClickOutside)
     }
   }, [])
+  const { status, isCustomer } = useApproval();
+  
+  // 2. Helper to resolve Label & Link dynamically
+  const fnGetButtonConfig = () => {
+    if (status === "approved") {
+      if (isCustomer) {
+        return idNavbar.navbar.profileSettings?.[0]?.description || "Sign In"
+      }
+      return idNavbar.navbar.profileSettings?.[0]?.icon || "Sign Up"
+    }
 
-  // commented because Language is moved to footer
-  // const fnGetCurrentLanguageDisplay = (): string => {
-  //   const CurrentLang = idNavbar.navbar.language.find(
-  //     (idLang) => idLang.label === Language
-  //   )
-  //   return CurrentLang && CurrentLang.label
-  //     ? CurrentLang.label.toUpperCase()
-  //     : "EN"
-  // }
+    // Default for 'unapproved', 'review_pending', or 'verifying'
+    return idNavbar.navbar.profileSettings?.[0]?.label
+  };
+
+  const LLabel = fnGetButtonConfig();
+
   return (
     <>
       <header className={cn("sticky top-0 z-50 w-full bg-background")}>
@@ -131,10 +131,10 @@ export default function Navbar({
                     </NavigationMenuTrigger>
                     <NavigationMenuContent className="border border-border  shadow-sm">
                       <div className="p-5 w-[500px]">
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-2 mb-3">
                           {idNavbar.navbar.product.map((idProduct) => (
                             <Link
-                              href={idProduct.href!}
+                              href={idProduct.href ?? '#'}
                               key={idProduct.label}
                               onClick={() => fnSetDesktopMenuOpen(undefined)}
                             >
@@ -156,6 +156,43 @@ export default function Navbar({
                             </Link>
                           ))}
                         </div>
+
+                        {(idNavbar.navbar.accelerator?.length ?? 0) > 0 && (
+                          <>
+                            <hr />
+                            <div className="grid grid-cols-2 gap-2 mt-4">
+                              {idNavbar.navbar.accelerator?.map(
+                                (idAccelerator) => (
+                                  <Link
+                                    href={idAccelerator.href ?? '#'}
+                                    key={idAccelerator.label}
+                                    onClick={() =>
+                                      fnSetDesktopMenuOpen(undefined)
+                                    }
+                                  >
+                                    <div className="flex items-start gap-2 transition-transform duration-200 hover:scale-105">
+                                      <div className="flex h-10 w-10 items-center justify-center rounded-md flex-shrink-0">
+                                        <div className="flex h-6 w-6 items-center justify-center">
+                                          {fnRenderIcon(idAccelerator.icon)}
+                                        </div>
+                                      </div>
+
+                                      <div>
+                                        <span className="text-md font-medium">
+                                          {idAccelerator.label}
+                                        </span>
+
+                                        <p className="text-xs text-muted-foreground">
+                                          {idAccelerator.description}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </Link>
+                                ),
+                              )}
+                            </div>
+                          </>
+                        )}
                       </div>
                     </NavigationMenuContent>
                   </NavigationMenuItem>
@@ -207,7 +244,7 @@ export default function Navbar({
                       <NavigationMenuLink
                         className={cn(
                           navigationMenuTriggerStyle(),
-                          "text-md h-10 flex items-center  transition-transform duration-200 hover:scale-105"
+                          "text-md h-10 flex items-center  transition-transform duration-200 hover:scale-105",
                         )}
                       >
                         {idNavbar.navbar.menu[2]?.label}
@@ -224,7 +261,7 @@ export default function Navbar({
                       <NavigationMenuLink
                         className={cn(
                           navigationMenuTriggerStyle(),
-                          "text-md h-10 flex items-center  transition-transform duration-200 hover:scale-105"
+                          "text-md h-10 flex items-center  transition-transform duration-200 hover:scale-105",
                         )}
                       >
                         {idNavbar.navbar.menu[3]?.label}
@@ -256,7 +293,7 @@ export default function Navbar({
                               "py-2 text-md font-normal text-center ",
                               iIndex === 1
                                 ? "border-b border-border  pb-2 mb-1"
-                                : ""
+                                : "",
                             )}
                           >
                             <Link href={idItem.href!}>{idItem.label}</Link>
@@ -269,156 +306,79 @@ export default function Navbar({
               </NavigationMenu>
             </div>
           </div>
-
-          {/* Right side controls */}
+          <div className="lg:flex lg:items-center lg:gap-4">
+          {/* Right side controls ex: contact button */}
           <div className="hidden lg:flex lg:items-center lg:gap-4">
-           {/* commented because Language and Theme switcher is moved to footer */}
-            {/* Theme Switcher */}
-            {/* <div className="flex items-center gap-2">
-              <ThemeToggle />
-            </div> */}
 
-            {/* Language Switcher */}
-            {/* <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="gap-1 h-10 flex items-center  bg-transparent border-none shadow-none cursor-pointer hover:bg-transparent"
-                >
-                  <Globe className="h-4 w-4" />
-                  <span className="text-md">
-                    {fnGetCurrentLanguageDisplay()}
-                  </span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-[160px] border border-border  shadow-sm"
-              >
-                <div className="grid grid-cols-1 gap-0">
-                  {idNavbar.navbar.language.map((idLang) => (
-                    <DropdownMenuItem
-                      key={idLang.label ?? "EN"}
-                      onClick={() =>
-                        fnHandleLanguageChange(idLang.label ?? "EN")
-                      }
-                      className={cn(
-                        "flex items-center py-2 px-2 text-md font-normal text-center ",
-                        idLang.label === Language ? "bg-muted " : ""
-                      )}
-                    >
-                      <span className="flex items-center justify-center w-6 h-6 text-base">
-                        {idLang.icon}
-                      </span>
-                      <span>{idLang.description}</span>
-                      {idLang.label === Language && (
-                        <svg
-                          className="ml-auto h-4 w-4"
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu> */}
-          
-            {/* comment out and changed to dynamic */}
-            {/* <Link href={idNavbar.navbar.menu[5]?.href!}>
-              <Button
-                variant="default"
-                className="rounded-lg h-10 flex items-center"
-              >
-                {idNavbar.navbar.menu[5]?.label}
-              </Button>
-            </Link> */}
             {/* we have consider the menus, with href and without icon to be button */}
-             { idNavbar.navbar.menu
+            {idNavbar.navbar.menu
               .filter((idItem) => !idItem.icon && idItem.href)
               .map((idItem, iIndex) => (
                 <Link key={iIndex} href={idItem.href!}>
                   <Button
-                    variant="default"
+                    variant={idItem.variant || "default"}
                     className="rounded-lg h-10 flex items-center"
                   >
                     {idItem.label}
                   </Button>
                 </Link>
-            ))}
+              ))}
+              
           </div>
-
-          {/* commented because Language and Theme switcher is moved to footer */}
-         {/* Mobile menu button - removed hamburger menu */}
-         {/* <div className="flex lg:hidden items-center gap-2"> */}
-            {/* Theme Switcher for Mobile */}
-            {/* <div className="flex items-center">
-              <ThemeToggle />
-            </div> */}
-
-            {/* Language Switcher for Mobile */}
-            {/* <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="gap-1 h-8 flex items-center "
-                >
-                  <Globe className="h-4 w-4" />
-                  <span className="text-xs">
-                    {fnGetCurrentLanguageDisplay()}
-                  </span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-[160px] border border-border shadow-sm"
-              >
-                <div className="grid grid-cols-1 gap-0">
-                  {idNavbar.navbar.language.map((idLang) => (
-                    <DropdownMenuItem
-                      key={idLang.label ?? "EN"}
-                      // onClick={() => fnSetLanguage(idLang.label ?? "EN")}
-                      onClick={() =>
-                        fnHandleLanguageChange(idLang.label ?? "EN")
-                      }
-                      className={cn(
-                        "flex items-center py-2 px-2 text-md font-normal text-center ",
-                        idLang.label === Language ? "bg-muted " : ""
-                      )}
+          {/* Login /sign up Button
+           */}
+          <div className="flex items-center justify-center gap-2">
+              {loading ? (
+                /*Sleek inline spinning ring template while validating cookie states */
+                    <svg
+                        className="animate-spin -ml-1 mr-3 h-5 w-5 text-primary"
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
                     >
-                      <span className="flex items-center justify-center w-6 h-6 text-base">
-                        {idLang.icon}
-                      </span>
-                      <span>{idLang.description}</span>
-                      {idLang.label === Language && (
-                        <svg
-                          className="ml-auto h-4 w-4"
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div> */}
+                        <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                        ></circle>
+                        <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        ></path>
+                    </svg>
+               
+        ) :user ? (
+          <>
+          <a href="/api/auth/platform">
+                <Button 
+                  variant="default"
+                  className="rounded-lg h-10 flex items-center"
+                >
+                  { idNavbar.navbar.profileSettings?.[2]?.label ?? "Dashboard" }
+                </Button>
+          </a>
+
+              <ProfileDropdown user={user} logout={logout} data={idNavbar.navbar.profileSettings?.[1]?.label || "Sign Out"} />
+              </>
+            ) : (
+              /* Dont show Login Button when user is on login page */
+        !LbHideLoginButton && (
+              <Link href={`/${locale}/login`}>
+                <Button 
+                  variant="default"
+                  className="rounded-lg h-10 flex items-center"
+                >
+                { LLabel ?? "Login" }
+                </Button>
+              </Link>
+        )
+            )}
+            </div>
+          </div>
         </div>
       </header>
 
@@ -440,15 +400,15 @@ export default function Navbar({
           <div className="mobile-dropdown relative w-1/5 h-full flex items-center justify-center ">
             <button
               onClick={() => {
-                fnSetMobileProductsOpen(!LMobileProductsOpen)
-                fnSetMobileIndustriesOpen(false)
-                fnSetMobileModeDropdownOpen(false)
+                fnSetMobileProductsOpen(!LMobileProductsOpen);
+                fnSetMobileIndustriesOpen(false);
+                fnSetMobileModeDropdownOpen(false);
               }}
               className={cn(
                 "flex flex-col items-center justify-center w-full h-full",
                 LMobileProductsOpen
                   ? "text-primary"
-                  : "text-muted-foreground hover:text-primary"
+                  : "text-muted-foreground hover:text-primary",
               )}
             >
               <span className="w-5 h-6 mb-1">
@@ -462,7 +422,7 @@ export default function Navbar({
                   {idNavbar.navbar.product.slice(0, 6).map((idProduct) => (
                     <Link
                       key={idProduct.label}
-                      href={idProduct.href!}
+                      href={idProduct.href ?? '#'}
                       onClick={() => fnSetMobileProductsOpen(false)}
                       className="flex items-center gap-2 rounded-md transition-transform duration-200 hover:scale-105"
                     >
@@ -477,6 +437,31 @@ export default function Navbar({
                     </Link>
                   ))}
                 </div>
+                {(idNavbar.navbar.accelerator?.length ?? 0) > 0 && (
+                  <>
+                    <hr className="my-4" />
+                    <div className="grid grid-cols-2 gap-2">
+                      {idNavbar.navbar.accelerator?.map((idAccelerator) => (
+                        <Link
+                          key={idAccelerator.label}
+                          href={idAccelerator.href ?? '#'}
+                          onClick={() => fnSetMobileProductsOpen(false)}
+                          className="flex items-center gap-2 rounded-md transition-transform duration-200 hover:scale-105"
+                        >
+                          <div className="flex h-10 w-10 items-center justify-center rounded-md flex-shrink-0">
+                            <div className="w-6 h-6 text-primary/70">
+                              {fnRenderIcon(idAccelerator.icon)}
+                            </div>
+                          </div>
+
+                          <span className="text-xs font-medium text-primary">
+                            {idAccelerator.label}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -485,15 +470,15 @@ export default function Navbar({
           <div className="mobile-dropdown relative w-1/5 h-full flex items-center justify-center">
             <button
               onClick={() => {
-                fnSetMobileIndustriesOpen(!LMobileIndustriesOpen)
-                fnSetMobileProductsOpen(false)
-                fnSetMobileModeDropdownOpen(false)
+                fnSetMobileIndustriesOpen(!LMobileIndustriesOpen);
+                fnSetMobileProductsOpen(false);
+                fnSetMobileModeDropdownOpen(false);
               }}
               className={cn(
                 "flex flex-col items-center justify-center w-full h-full",
                 LMobileIndustriesOpen
                   ? "text-primary"
-                  : "text-muted-foreground hover:text-primary"
+                  : "text-muted-foreground hover:text-primary",
               )}
             >
               <span className="w-5 h-6 mb-1">
@@ -541,15 +526,15 @@ export default function Navbar({
           <div className="mobile-dropdown relative w-1/5 h-full flex items-center justify-center">
             <button
               onClick={() => {
-                fnSetMobileModeDropdownOpen(!LMobileModeDropdownOpen)
-                fnSetMobileProductsOpen(false)
-                fnSetMobileIndustriesOpen(false)
+                fnSetMobileModeDropdownOpen(!LMobileModeDropdownOpen);
+                fnSetMobileProductsOpen(false);
+                fnSetMobileIndustriesOpen(false);
               }}
               className={cn(
                 "flex flex-col items-center justify-center w-full h-full",
                 LMobileModeDropdownOpen
                   ? "text-primary"
-                  : "text-muted-foreground hover:text-primary"
+                  : "text-muted-foreground hover:text-primary",
               )}
             >
               <span className="w-5 h-6 mb-1">
@@ -565,7 +550,7 @@ export default function Navbar({
                     key={idItem.label}
                     className={cn(
                       "py-2 text-sm font-normal text-center",
-                      iIndex === 1 ? "border-b border-border pb-2 mb-1" : ""
+                      iIndex === 1 ? "border-b border-border pb-2 mb-1" : "",
                     )}
                   >
                     <Link
@@ -583,5 +568,5 @@ export default function Navbar({
         </div>
       </div>
     </>
-  )
+  );
 }

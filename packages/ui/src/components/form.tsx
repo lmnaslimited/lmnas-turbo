@@ -30,6 +30,7 @@ import { fetchTimezones } from "@repo/ui/api/appointment/fetch-timezone"
 import { fetchTimeSlots } from "@repo/ui/api/appointment/fetch-timeslot"
 import { bookAppointmentAction } from "@repo/ui/api/appointment/book-appointment"
 import { subscribeNewsletter } from "@repo/ui/api/newsletter/create-subscription"
+import { linkFrappeRecordByEmailToPostHog } from "@repo/ui/api/crm/posthog-link"
 import { sendCommunicationAction } from "@repo/ui/api/contact/fetch-contact"
 import { UpdateEventParticipant } from "@repo/ui/api/event/create-participant"
 
@@ -206,6 +207,8 @@ export async function fnSubmitContact(idFormData: any, iRecaptchaToken: string) 
             return { error: LdResponse.error }
         }
 
+        await linkFrappeRecordByEmailToPostHog(idFormData.email)
+
         // Return success response with any provided message and data
         return {
             data: LdResponse.data,
@@ -284,55 +287,53 @@ export async function fnDownload(
         // import pdf renderer once
         const { pdf } = await import("@react-pdf/renderer");
 
-        // Blob variable that will store the generated PDF
-        let lBlob: Blob;
-        let lFileName = "Download"; // Default file name used for download
+        let LBlob: Blob
+        let lFileName = "Download"
 
-         /**
-         * Check whether the incoming data belongs
-         * to a Benefit PDF document.
-         */
         if (fnIsBenefitPdfData(idPdfData)) {
-            // Dynamically import Benefit PDF layout component
+            // Generate Benefit PDF in the browser
+            const { pdf } = await import("@react-pdf/renderer")
             const { BenefitPdfDocument } = await import(
                 "@repo/ui/components/pdf/benefit-layout"
-            );
-            // Generate PDF Blob for Benefit PDF
-            lBlob = await pdf(
-                <BenefitPdfDocument idData={idPdfData} idContent={idPdfData.content} />
-            ).toBlob();
-            // Generate file name using benefit type
-            lFileName = `${idPdfData.benefitType}-Benefit`;
+            )
 
+            LBlob = await pdf(
+                <BenefitPdfDocument
+                    idData={idPdfData}
+                    idContent={idPdfData.content}
+                />
+            ).toBlob()
+
+            lFileName = `${idPdfData.benefitType}-Benefit`
         } else {
+            // Generate Case Study PDF on the server
+            const LdResponse = await fetch("/api/pdf-generator", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    ...idPdfData,
+                    email: idFormData.email,
+                }),
+            })
 
-             /**
-             * Generate Case Study PDF
-             * if the data is not Benefit PDF data.
-             */
+            if (!LdResponse.ok) {
+                throw new Error("Failed to generate PDF")
+            }
 
-            // Dynamically import Case Study PDF layout component
-            const { PdfDocument } = await import(
-                "@repo/ui/components/pdf/casestudy-layout"
-            );
+            LBlob = await LdResponse.blob()
 
-            // Generate PDF Blob for Case Study PDF
-            lBlob = await pdf(
-                <PdfDocument idData={idPdfData} />
-            ).toBlob();
-            // Use pdfName from case study data if available
             lFileName =
-                idPdfData?.caseStudies?.[0]?.pdfName || "CaseStudy";
-        }
-        // Validate whether the Blob was generated successfully
-        if (!lBlob) {
-            throw new Error("Failed to generate PDF Blob");
+                idPdfData?.caseStudies?.[0]?.pdfName || "CaseStudy"
         }
 
-        // Create temporary browser URL for the Blob
-        const LUrl = URL.createObjectURL(lBlob);
-        // Create temporary anchor element for download
-        const LLink = document.createElement("a");
+        if (!LBlob) {
+            throw new Error("Failed to generate PDF Blob")
+        }
+
+        const LUrl = URL.createObjectURL(LBlob)
+        const LLink = document.createElement("a")
         // Assign Blob URL to the anchor href
         LLink.href = LUrl;
         // Assign download file name
@@ -378,6 +379,7 @@ export async function fnDownload(
 function InnerSectionForm({
     config,
     onSuccess,
+    onSuccessfulSubmit,
     className = "",
     defaultValues,
     hideCardHeader = false,
@@ -392,6 +394,11 @@ function InnerSectionForm({
     const [IsSubmitting, fnSetIsSubmitting] = useState(false)
     const FormRef = useRef<HTMLDivElement>(null)
     const { executeRecaptcha } = useReCaptcha()
+
+    const fnSanitizeFormData = (idFormData: Record<string, unknown>) =>
+        Object.fromEntries(
+            Object.entries(idFormData).filter(([iKey]) => !["recaptchaToken", "timeSlot"].includes(iKey))
+        )
 
     // Sets up default values for all possible form fields, overridden by any provided values
     const LdInitialValues = {
@@ -513,6 +520,16 @@ function InnerSectionForm({
             if (LdResponse.error) {
                 throw new Error(LdResponse.error)
             }
+
+            await onSuccessfulSubmit?.({
+                formData: fnSanitizeFormData(idFormData),
+                formId: config.formId,
+                formTitle: config.title,
+                meta: {
+                    case_study_name: pdfData?.caseStudies?.[0]?.name,
+                    webinar_title: data?.title,
+                },
+            })
 
             LdForm.reset(LdInitialValues)
             onSuccess(config.successMessage, config.successTitle)
@@ -712,7 +729,7 @@ function InnerSectionForm({
                                 {idField.label && <FormLabel>{idField.label}</FormLabel>}
                                 <div className="grid grid-cols-3 gap-2">
                                     {IsLoadingSlots ? (
-                                        <p className="col-span-3 text-muted-foreground text-sm">{idField.loading.label ?? "Loading slots..."}</p>
+                                        <p className="col-span-3 text-muted-foreground text-sm">{idField.loading?.label ?? "Loading slots..."}</p>
                                     ) : TimeSlots.length === 0 ? (
                                         <p className="col-span-3 text-sm text-red-500 text-center py-4 font-medium">{idField.loading.description ?? "No slots available"}</p>
                                     ) : (
@@ -769,7 +786,7 @@ function InnerSectionForm({
                 return null
         }
     }
-
+    
     return (
         <div ref={FormRef} className={cn("w-full max-w-xl mx-auto shadow-md border border-border", className)}>
             {!hideCardHeader && (
@@ -849,46 +866,46 @@ function InnerSectionForm({
 * returns React element with ReCaptcha provider and inner form
 */
 export const SectionForm = (props: TdynamicFormProps): ReactElement => {
-    const LdParams = useParams();
-    const Locale = LdParams.locale as string;
-    /*
-    on switching the language using useRouter will remount the client component 
-    which include Form component too in app router, but the recaptchaProvider will not re render due
-    to its default behaviour of only inserting the <script> once,
-    so we need to remove the script and inject with script that use new lang
+    // const LdParams = useParams();
+    // const Locale = LdParams.locale as string;
+    // /*
+    // on switching the language using useRouter will remount the client component 
+    // which include Form component too in app router, but the recaptchaProvider will not re render due
+    // to its default behaviour of only inserting the <script> once,
+    // so we need to remove the script and inject with script that use new lang
 
-    github ref: https://github.com/snelsi/next-recaptcha-v3/issues/164
-    */
-    const fnReloadRecaptchaScript = (ikey: string, iLang: string) => {
-        const ExistingScript = document.getElementById("google-recaptcha-v3");
-        if (ExistingScript) {
-            ExistingScript.remove(); // remove old script
-        }
+    // github ref: https://github.com/snelsi/next-recaptcha-v3/issues/164
+    // */
+    // const fnReloadRecaptchaScript = (ikey: string, iLang: string) => {
+    //     const ExistingScript = document.getElementById("google-recaptcha-v3");
+    //     if (ExistingScript) {
+    //         ExistingScript.remove(); // remove old script
+    //     }
 
-        const LdScript = document.createElement("script");
-        LdScript.src = `https://www.google.com/recaptcha/api.js?render=${ikey}&hl=${iLang}`;
-        LdScript.id = "google-recaptcha-v3";
-        LdScript.async = true;
-        LdScript.defer = true;
-        document.body.appendChild(LdScript);
-    };
-    const LRecaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? "";
+    //     const LdScript = document.createElement("script");
+    //     LdScript.src = `https://www.google.com/recaptcha/api.js?render=${ikey}&hl=${iLang}`;
+    //     LdScript.id = "google-recaptcha-v3";
+    //     LdScript.async = true;
+    //     LdScript.defer = true;
+    //     document.body.appendChild(LdScript);
+    // };
+    // const LRecaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? "";
 
-    useEffect(() => {
-        fnReloadRecaptchaScript(LRecaptchaSiteKey, Locale);
-    }, [Locale, LRecaptchaSiteKey]);
+    // useEffect(() => {
+    //     fnReloadRecaptchaScript(LRecaptchaSiteKey, Locale);
+    // }, [Locale, LRecaptchaSiteKey]);
     /**
      * Inner component that wraps the form with ReCaptcha provider
      * innerProps - Props passed to the inner form component
      * returns React element with ReCaptcha provider and inner form
      */
-    const WrappedComponent = (innerProps: TdynamicFormProps) => {
-        return (
-            <ReCaptchaProvider reCaptchaKey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? ""}
-            >
-                <InnerSectionForm {...innerProps} />
-            </ReCaptchaProvider>
-        )
-    }
-    return <WrappedComponent {...props} />
+    // const WrappedComponent = (innerProps: TdynamicFormProps) => {
+    //     return (
+    //         // <ReCaptchaProvider reCaptchaKey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? ""}
+    //         // >
+    //             <InnerSectionForm {...innerProps} />
+    //         // </ReCaptchaProvider>
+    //     )
+    // }
+    return <InnerSectionForm {...props} />
 }

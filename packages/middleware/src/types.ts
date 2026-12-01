@@ -38,31 +38,37 @@ export interface ItargetType {}
 
 export type TslugsSource = {
   [key: string]: {
-    slug: string
-  }[]
-}
+    slug: string;
+    sector?: "generic" | "transformers" | "food-processing";
+  }[];
+};
 
 export type TslugsTarget = Tslug[]
 
 export type Tslug = {
-  slug: string
-}
-
+  slug: string;
+  sector?: "generic" | "transformers" | "food-processing";
+};
 export type Tcontext = {
+  blogsLocale2?: string
+  blogsStatus2?: string
   locale: string
   filters?: {
     slug?: {
       eq: string
     }
-    sourceId?:{eq:string | null}
+    sourceId?: {
+      eq: string | null
+    }
     benefitType?: {
       eq: TbenefitType
     }
   } & Record<string, any>
-
+  relatedFilters?: Record<string, any>
   status?: string
   caseStudiesLocale2?: string
   footerLocale2?: string
+  pagination?: { limit: number }
   caseStudiesFilters2?: {
     heroSection?: {
       tag: {
@@ -74,7 +80,6 @@ export type Tcontext = {
     }
   }
 }
-
 export type TglobalMetaSource = TglobalMeta
 
 export type TglobalMetaTarget = TglobalMeta
@@ -197,6 +202,12 @@ export type Tbutton = {
   description?: string
 }
 
+export type TsectorOption = {
+  label: string
+  href: string
+  sector: string
+}
+
 export type Tsubtitle = {
   startTime: string
   endTime: string
@@ -226,6 +237,8 @@ export type TheroSection = {
   description?: string
   buttons: Tbutton[]
   image?: Timage
+  sectorDropdown?: TsectorOption[]
+  sectorLabel?: string;
 }
 
 type TtechStack = {
@@ -243,6 +256,7 @@ export type TcardProps = {
   avatarDetails?: {
     label: string
     description?: string
+    type?: string;
   }
   nameAndPlace?: {
     label: string
@@ -398,6 +412,8 @@ export type TformConfig = {
   submitText: string
   schema: z.ZodObject<any>
   successTitle: string
+  navNext: String
+  navPrevious: String
   successMessage: string
   verifiedMessage?: Titems
   unVerifiedMessage?: Titems
@@ -405,11 +421,25 @@ export type TformConfig = {
   terms?: Tbutton
   privacy?: Tbutton
   policyDescription?: string
+  // Optional Strapi-driven, locale-safe progress captions for the multi-step
+  // contact form. Chosen by steps remaining; falls back to English if absent.
+  stepCaptions?: {
+    fewToComplete?: string
+    oneMoreInput?: string
+    almostDone?: string
+  }
 }
 
 export type TdynamicFormProps = {
   config: TformConfig
   onSuccess: (message: string, title: string) => void
+  onSuccessfulSubmit?: (payload: {
+    formData: Record<string, unknown>
+    formId: string
+    formTitle?: string
+    source?: string
+    meta?: Record<string, unknown>
+  }) => void | Promise<void>
   onCancel?: () => void
   className?: string
   defaultValues?: Record<string, any>
@@ -434,6 +464,25 @@ export type TslotResponse = {
   data?: Tslot[]
   error?: string
 }
+//types for appointment settings response
+export type TappointmentSettings = {
+  advance_booking_days: number
+  appointment_duration: number
+  success_redirect_url?: string
+}
+//types for appointment availability 
+export type TappointmentAvailability = {
+  settings: TappointmentSettings
+  rangeStart: string
+  rangeEnd: string
+  availableDates: string[]
+  slotsByDate: Record<string, Tslot[]>
+}
+
+export type TappointmentAvailabilityResponse = {
+  data?: TappointmentAvailability
+  error?: string
+}
 
 //API
 export type TcontactApi = {
@@ -456,17 +505,33 @@ export type TleadApi = {
 // Navbar
 export type TnavbarSource = {
   navbar: Tnavbar
+  loginAndSignUp?:{
+    OnlyInTestingPhase?: boolean
+    TestUserAllowed?: {
+      label?: string
+      value?: string
+    }[]
+  }
 }
 export type TnavbarTarget = {
   navbar: Tnavbar
+  loginAndSignUp?:{
+    OnlyInTestingPhase?: boolean
+    TestUserAllowed?: {
+      label?: string
+      value?: string
+    }[]
+  }
 }
 export type Tnavbar = {
   logo: Tbutton
   menu: Tbutton[]
   product: Tbutton[]
+  accelerator?: Tbutton[]
   industry: Tbutton[]
   more: Tbutton[]
   language: Tbutton[]
+  profileSettings?: Tbutton[]
 }
 
 // Footer
@@ -504,8 +569,54 @@ export type Thome = {
   trendingNowSection: TcalloutProps
   testimonials: TcardProps[]
   successClients: Timage[]
+  // Home page Problem & Solution Section
+  problemSolutionHeader: Theader
+  problemSolutionSection: TproblemSolutionSection;
+  productArchitectureHeader: Theader;
+  productArchitectureSection: TproductArchitectureSection[];
   metaData: TpageMetadata
 }
+// Home page Product Architecture Section
+
+export type TproductArchitectureSection = {
+  category: string;
+  title: string;
+  subtitle: string;
+  products: TproductArchitectureProduct[];
+};
+
+
+export type TproductArchitectureProduct = {
+  title: string;
+  subtitle: string;
+  highlight?: string;
+  badge?: string;
+  href?: string;
+  buttons: Tbutton[];
+};
+
+// Home page Problem & Solution Section
+export type TproblemSolutionSection = {
+  mainProblems: TmainProblem[];
+};
+
+export type TmainProblem = {
+  title: string;
+  subtitle?: string;
+  highlight?: string;
+  badge?: string;
+  subProblems: TsubProblem[];
+};
+
+export type TsubProblem = {
+  title: string;
+  description: string;
+  solutionTitle: string;
+  solutionDescription: string;
+  button: TproblemSolutionButton;
+};
+
+export type TproblemSolutionButton = Tbutton;
 
 // trending now
 export type TtrendsPageSource = {
@@ -633,6 +744,7 @@ export type Tpricing = {
   guideCallout: Theader
   ctaSection: TheroSection
   metaData: TpageMetadata
+  json?: Record<string, unknown>
 }
 
 // industries
@@ -651,6 +763,7 @@ export type Tindustry = {
   allFeatureHeader: Theader
   allFeatureCard: TcardProps[]
   cta: TcalloutProps
+  faqSection: TcalloutProps
   successStoryHeaderFooter: TcalloutProps
   successStoryCard: TcardProps[]
   metaData: TpageMetadata
@@ -701,6 +814,19 @@ export type Tsolution = {
 }
 
 // casestudies
+export type TrichTextNode = {
+  type: string;
+  children?: TrichTextNode[];
+  text?: string;
+  bold?: boolean;
+  italic?: boolean;
+  format?: string;
+}
+
+export type TpdfSection = {
+  sectionName: string;
+  paragraph: TrichTextNode[];
+}
 export type TcaseStudiesPageSource = TcaseStudies
 export type TcaseStudiesPageTarget = TcaseStudies
 export type TcaseStudy = {
@@ -715,6 +841,7 @@ export type TcaseStudy = {
   ctaSection?: TcalloutProps[]
   conclusion?: Theader
   moreCaseStudies?: Theader
+  pdfDownloadContent?: TpdfSection[]
 }
 export type TcaseStudies = {
   caseStudies: TcaseStudy[]
@@ -731,6 +858,7 @@ export type TproductsPageTarget = {
 }
 export type Tproducts = {
   slug: string
+  sector: "generic" | "transformers" | "food-processing"
   heroSection: TheroSection
   problemsHeader: Theader
   problemsSection: TcalloutProps
@@ -738,11 +866,14 @@ export type Tproducts = {
   solutionsCard: TcalloutProps[]
   guideSectionHeaderFooter: TcalloutProps
   guideFeature: TheroSection[]
+  youtubeVideoHeader?: Theader | null;
+  youtubeVideoSection?: Timage | null;
   successStoryHeaderFooter: TcalloutProps
   successStoryCard: TcardProps[]
   successStoryHighlight: Titems[]
   pricingSectionHeaderFooter: TcalloutProps
   pricingHighlight: TcalloutProps
+  faqSection: TcalloutProps
   ctaSectionHeader: Theader
   ctaSection: TcalloutProps
   metaData: TpageMetadata
@@ -987,5 +1118,253 @@ export type TbenefitPdfContentSource = {
   benefitPdfContents: TbenefitPdfContent[]
 }
 export type TbenefitPdfContentTarget = {
-  benefitPdfContents: TbenefitPdfContent[]
+  benefitPdfContents: TbenefitPdfContent[]}
+//blog page
+
+export type TblogPageSource = {
+  blogs: Tblog[]
+  blogHome: TblogHome
+}
+
+export type TblogPageTarget = {
+  blogs: Tblog[]
+  blogHome: TblogHome
+}
+
+export type TblogHome = {
+  blogHeader: Theader
+  metaData: TpageMetadata
+  ctaSection: TcalloutProps
+}
+
+export type Tblog = {
+  slug: string
+  featuredBlog: boolean
+  blogHeader: {
+    author?: string | null
+    blogExert: string | null
+    blogTitle: string
+    category: string
+    publishingDate: string | null
+    image: string
+  }
+}
+//Individual Article Page
+export type TblogArticleSource = {
+  blogs: TblogArticle[]
+  relatedBlogs: TblogRelatedArticle[]
+}
+
+export type TblogArticleTarget = {
+  blogs: TblogArticle[]
+  relatedBlogs: TblogRelatedArticle[]
+}
+
+export type TblogArticle = {
+  advertisement: {
+    buttons: Tbutton[]
+    header: Theader
+    category?: string
+    image?: Timage
+  }[]
+  blogContent: string
+  blogHeader: {
+    author?: string
+    blogExert: string
+    blogTitle: string
+    category: string
+    publishingDate: string
+    image: string
+  }
+  ctasection: {
+    title?: string
+    subtitle?: string
+    buttons: Tbutton[]
+  }
+  metaData: TpageMetadata
+}
+
+export type TblogRelatedArticle = {
+  slug: string
+  blogHeader: {
+    blogTitle: string
+    blogExert: string
+    category: string
+    image: string
+    publishingDate: string
+  }
+}
+
+export type TchartSeries = {
+  label: string;
+  values: number[];
+}
+
+export type TchartData = {
+  type: string;
+
+  title?: string;
+
+  categories: string[];
+
+  series: TchartSeries[];
+
+  options?: {
+    showLegend?: boolean;
+    showLabels?: boolean;
+    stacked?: boolean;
+    [key: string]: any;
+  };
+}
+
+export type TNewsletterSubscriptionProps = {
+  placeholder: string;
+  buttonLabel: string;
+  buttonPendingLabel?: string;
+  variant?: "sm" | "lg";
+  source:string
+};
+// This file defines TypeScript types and interfaces used throughout the multi-step contact form implementation.
+
+export interface ContactFormData {
+    fullName: string;
+    email: string;
+    companyName: string;
+    phone: string;
+    message: string;
+    newsletter: boolean;
+}
+
+export interface StepProps {
+    formData: ContactFormData;
+    setFormData: React.Dispatch<React.SetStateAction<ContactFormData>>;
+    nextStep: () => void;
+    prevStep: () => void;
+}
+
+export interface MultiStepFormProps {
+    onSubmit: (data: ContactFormData) => Promise<void>;
+    initialData?: ContactFormData;
+}
+
+export interface Step {
+    id: string;
+    component: React.FC<StepProps>;
+}
+
+export type TContactFormValues = {
+    fullName: string;
+    email: string;
+    companyName: string;
+    phone: string;
+    message: string;
+    newsletter: boolean;
+};
+
+/**
+ * A step in the multi-step contact form. Steps are derived at runtime from the
+ * Strapi field configuration (chunked into groups), so nothing here is hardcoded.
+ */
+export type TresolvedContactStep = {
+  id: string
+  fields: TformFieldConfig[]
+}
+
+export type TbannerProps = {
+  forAllPages: boolean;
+  gobalBannerContent: TcalloutProps;
+  specificPageControl: TcalloutProps[];
+};
+
+export type TbannerSource = {
+  bannerSetting : TbannerProps
+}
+
+export type TbannerTarget = {
+  bannerSetting : TbannerProps
+}
+
+
+export type TUserProfile = {
+  name: string;
+  email: string;
+  picture: string;
+}
+
+export type TAuthContextProps = {
+  user: TUserProfile | null;
+  loading: boolean;
+  logout: () => void;
+}
+
+// Main single type configuration dictionary matching your Strapi structure
+export type TLoginForm = {
+  loginTitle: string;
+  loginSubtitle: string;
+  signupTitle: string;
+  signupSubtitle: string;
+  
+  usernameLabel: string;
+  usernamePlaceholder: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  
+  loginSubmitButton: string;
+  loginSubmittingButton: string;
+  signupSubmitButton: string;
+  signupSubmittingButton: string;
+  
+  googleButtonText: string;
+  dividerText: string;
+  
+  loginFooterText: string;
+  loginFooterAction: string;
+  signupFooterText: string;
+  signupFooterAction: string;
+  
+  signupSuccessMessage: string;
+
+  errDefaultFallback?: string;
+
+  resetTitle: string;
+  resetSubtitle: string;
+  resetSubmitButton: string;
+  resestSubmittingButton: string;
+  resetFooterText: string;
+  resetFooterAction: string;
+  resetPwdSuccessMessage: string
+  resetLabel:string
+
+  signupSuccessTitle: string
+  resetSuccessTitle: string
+  redirectButton: Tbutton
+  // the content of login access form
+  accessVerifyContent?: Record<string, unknown>
+  doctypeDetails: Record<string, any> //details of the doctype used for access verigication
+}
+
+export type TLoginSource = {
+  loginAndSignUp: TLoginForm
+}
+export type TLoginTarget = {
+  loginAndSignUp: TLoginForm
+}
+
+export type TEnvSource = {
+  env: {
+    url: string
+    token: string
+    platformUrl: string
+    platformToken: string
+  }
+}
+export type TEnvTarget = {
+  env:  {
+    url: string
+    token: string
+    platformUrl: string
+    platformToken: string
+  }
 }

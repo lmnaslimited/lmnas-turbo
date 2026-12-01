@@ -45,6 +45,16 @@ import {
   TbenefitChatTarget,
   TbenefitPdfContentSource,
   TbenefitPdfContentTarget,
+  TblogPageSource,
+  TblogPageTarget,
+  TblogArticleSource,
+  TblogArticleTarget,
+  TbannerSource,
+  TbannerTarget,
+  TLoginSource,
+  TLoginTarget,
+  TEnvTarget,
+  TEnvSource,
 } from "../types"
 import { clQueryFactory } from "../api/query"
 
@@ -432,6 +442,14 @@ export class clBenefitCreatorChatTransformer extends clTransformer<
     idBenefitChatData: TbenefitChatSource,
   ): Promise<TbenefitChatTarget> {
     this.targetData = idBenefitChatData
+export class clBlogHomeTransformer extends clTransformer<
+  TblogPageSource,
+  TblogPageTarget
+> {
+  async performTransformation(
+    idSourceData: TblogPageSource,
+  ): Promise<TblogPageTarget> {
+    this.targetData = idSourceData
     return this.targetData
   }
   constructor(iContentType: string) {
@@ -448,6 +466,35 @@ TbenefitPdfContentTarget
     idBenefitPdfData: TbenefitPdfContentSource,
   ): Promise<TbenefitPdfContentTarget> {
     this.targetData = idBenefitPdfData
+export class clBlogArticleTransformer extends clTransformer<
+  TblogArticleSource,
+  TblogArticleTarget>{
+  async performTransformation(
+    idSourceData: TblogArticleSource,
+  ): Promise<TblogArticleTarget> {
+    this.targetData = idSourceData
+    return this.targetData
+  }}
+
+export class clBannerTransformer extends clTransformer<
+  TbannerSource,
+  TbannerTarget>{
+  async performTransformation(
+    idSourceData: TbannerSource,
+  ): Promise<TbannerTarget> {
+    this.targetData = idSourceData
+    return this.targetData
+}}
+
+// Transformer class for Login and Sign Up data
+export class clLoginTransformer extends clTransformer<
+  TLoginSource,
+  TLoginTarget
+> {
+  async performTransformation(
+    idSourceData: TLoginSource,
+  ): Promise<TLoginTarget> {
+    this.targetData = idSourceData
     return this.targetData
   }
   constructor(iContentType: string) {
@@ -455,6 +502,20 @@ TbenefitPdfContentTarget
   }
 }
 
+export class clEnvTransformer extends clTransformer<
+  TEnvSource,
+  TEnvTarget
+> {
+  async performTransformation(
+    idSourceData: TEnvSource,
+  ): Promise<TEnvTarget> {
+    this.targetData = idSourceData
+    return this.targetData
+  }
+  constructor(iContentType: string) {
+    super(iContentType)
+  }
+}
 // An interface to hold the list of Transformer class
 interface ITransformerMap {
   navbar: clNavbarTransformer
@@ -478,6 +539,11 @@ interface ITransformerMap {
   benefitQuestions: clBenefitQuestionsTransformer
   benefitCreatorChatSetup: clBenefitCreatorChatTransformer
   benefitPdfContents: clBenefitPdfContentTransformer
+  blogHome: clBlogHomeTransformer
+  blogs: clBlogArticleTransformer
+  bannerSetting: clBannerTransformer
+  loginAndSignUp: clLoginTransformer
+  env: clEnvTransformer
   // Add other content types and corresponding transformers
 }
 // A factory class to create a new instance for the transformation engine
@@ -506,7 +572,12 @@ export class clTransformerFactory {
     subtitles: clSubtitlesTransformer,
     benefitQuestions: clBenefitQuestionsTransformer,
     benefitCreatorChatSetup: clBenefitCreatorChatTransformer,
-    benefitPdfContents: clBenefitPdfContentTransformer
+    benefitPdfContents: clBenefitPdfContentTransformer,
+    blogHome: clBlogHomeTransformer,
+    blogs: clBlogArticleTransformer,
+    bannerSetting: clBannerTransformer,
+    loginAndSignUp: clLoginTransformer,
+    env: clEnvTransformer
     // Add other content types and corresponding transformers
   }
 
