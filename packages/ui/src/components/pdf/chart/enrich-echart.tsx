@@ -1,13 +1,27 @@
-import sharp from "sharp";
+import { Resvg } from "@resvg/resvg-js";
+import fs from "fs";
+import path from "path";
 import { renderChartSvg } from "./echart-generator";
 
-/**
- * Converts chart sections inside PDF content into image (PNG base64)
- * so they can be rendered inside PDF generators that don't support SVG charts.
- */
+function fnGetFontPath(): string {
+  const LaCandidates = [
+    path.resolve(process.cwd(), "../../packages/ui/src/components/pdf/fonts/DejaVuSans.ttf"),
+    path.resolve(process.cwd(), "packages/ui/src/components/pdf/fonts/DejaVuSans.ttf"),
+  ];
+
+  const LFound = LaCandidates.find((iPath) => fs.existsSync(iPath));
+  if (!LFound) {
+    throw new Error(`DejaVuSans.ttf not found. Checked: ${LaCandidates.join(", ")}`);
+  }
+  return LFound;
+}
+
+// Resolved once at startup and cached in memory
+const LFontPath = fnGetFontPath();
+
 export async function enrichCharts(idPdfData: any) {
-  const LaContent =
-    idPdfData?.caseStudies?.[0]?.pdfDownloadContent ?? [];
+  const LaContent = 
+  idPdfData?.caseStudies?.[0]?.pdfDownloadContent ?? [];
 
   /**
    * Process all content blocks:
@@ -25,20 +39,17 @@ export async function enrichCharts(idPdfData: any) {
        * 1. Render chart as SVG string using ECharts (SSR)
        */
         const LSvg = await renderChartSvg(idSection.content.data);
+        if (!LSvg) throw new Error("Empty SVG output");
 
-        if (!LSvg) {
-          throw new Error("Empty SVG output");
-        }
-         /**
-       * 2. Convert SVG string into PNG buffer using Sharp
-       */
-        const LPngBuffer = await sharp(Buffer.from(LSvg))
-          .png()
-          .toBuffer();
-         /**
-       * 3. Convert PNG buffer to base64 data URL
-       *    (usable inside PDF/image components)
-       */
+        const LdResvg = new Resvg(LSvg, {
+          font: {
+            fontFiles: [LFontPath],
+            loadSystemFonts: true,
+            defaultFontFamily: "DejaVu Sans",
+          },
+        });
+        const LPngBuffer = LdResvg.render().asPng();
+
         return {
           ...idSection,
           chartImage: `data:image/png;base64,${LPngBuffer.toString("base64")}`,
