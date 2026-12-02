@@ -2,13 +2,14 @@ import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
 import path from "path";
 import { renderChartSvg } from "./echart-generator";
-
+  // to avoid bundling native .node binaries in Next.js serverless deployments
 function fnGetFontPath(): string {
   const LaCandidates = [
+    // path used for local development and Docker builds
     path.resolve(process.cwd(), "../../packages/ui/src/components/pdf/fonts/DejaVuSans.ttf"),
     path.resolve(process.cwd(), "packages/ui/src/components/pdf/fonts/DejaVuSans.ttf"),
   ];
-
+//check if the font file exists in any of the candidate paths
   const LFound = LaCandidates.find((iPath) => fs.existsSync(iPath));
   if (!LFound) {
     throw new Error(`DejaVuSans.ttf not found. Checked: ${LaCandidates.join(", ")}`);
@@ -18,7 +19,6 @@ function fnGetFontPath(): string {
 
 // Resolved once at startup and cached in memory
 const LFontPath = fnGetFontPath();
-
 export async function enrichCharts(idPdfData: any) {
   const LaContent = 
   idPdfData?.caseStudies?.[0]?.pdfDownloadContent ?? [];
