@@ -30,17 +30,30 @@ export async function renderChartSvg(idData: TchartData) {
  */
 function fnBuildOption(idData: TchartData) {
   // Common configuration shared across all chart types
-  const LdCommon = {
-    title: {
-      text: idData.title ?? "",
-    },
-
-    legend: {
-      show: idData.options?.showLegend ?? true,
-    },
-
-    tooltip: {},
-  };
+const LdCommon = {
+  textStyle: {
+    fontFamily: "Inter, DejaVu Sans",
+  },
+  title: {
+    text: idData.title ?? "",
+    left: "center",
+  },
+  legend: {
+    show: idData.options?.showLegend ?? true,
+    bottom: 5,
+    left: "center",
+    width: "90%",
+    itemGap: 24,
+  },
+  grid: {
+    top: 55,
+    bottom: 70,
+    left: 50,
+    right: 30,
+    containLabel: true,
+  },
+  tooltip: {},
+};
 
   switch (idData.type) {
     case "bar":
