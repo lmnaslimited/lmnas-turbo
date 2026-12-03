@@ -115,7 +115,7 @@ export class clChartRenderer extends clBaseBlockRenderer {
         src={idBlock.chartImage}
         style={{
           width: "100%",
-          height: 250,
+          aspectRatio: 800 / 450,
           marginVertical: 10,
         }}
       />
