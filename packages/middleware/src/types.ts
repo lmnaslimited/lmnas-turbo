@@ -1062,18 +1062,106 @@ export interface TuserSession {
   }[]
 }
 
+// export type TbenefitPdfData = {
+//   type: "benefit"
+//   benefitType: TbenefitType
+//   result?: {
+//       summary: string
+//       score?: number
+//       recommendation?: string
+//   }
+//   answers: Record<string, string>
+//   session?: TuserSession | null
+//   content: TbenefitPdfContent
+// }
+
+export type TbenefitRoiStage = {
+  activity: string;
+  allocationWeight: number;
+  manualTimeMinutes: number;
+  manualTimeHours: number;
+  lensCpqTimeMinutes: {
+    min: number;
+    max: number;
+  };
+  timeSavedMinutes: {
+    min: number;
+    max: number;
+  };
+  improvementPercentage: {
+    min: number;
+    max: number;
+  };
+};
+
+export type TbenefitRoiMetrics = {
+  customerInputs: {
+    totalQuotePreparationTime: number;
+    monthlyQuoteVolume: number;
+    employeesInvolved: number;
+  };
+
+  assumptions: {
+    workingMinutesPerDay: number;
+    totalAllocationWeight: number;
+    allocationMethod: string;
+    cpqTimeMethod: string;
+  };
+
+  overall: {
+    manualQuotationTimeMinutes: number;
+    lensCpqQuotationTimeMinutes: {
+      min: number;
+      max: number;
+    };
+    timeSavedPerQuotationMinutes: {
+      min: number;
+      max: number;
+    };
+    overallImprovementPercentage: {
+      min: number;
+      max: number;
+    };
+    monthlyTimeSavedHours: {
+      min: number;
+      max: number;
+    };
+    annualTimeSavedHours: {
+      min: number;
+      max: number;
+    };
+    monthlyTimeSavedWorkingDays: {
+      min: number;
+      max: number;
+    };
+    annualTimeSavedWorkingDays: {
+      min: number;
+      max: number;
+    };
+    potentialQuotationCapacityIncreasePercentage?: {
+      min: number;
+      max: number;
+    };
+  };
+
+  stageComparison: TbenefitRoiStage[];
+};
+
 export type TbenefitPdfData = {
-  type: "benefit"
-  benefitType: TbenefitType
+  type: "benefit";
+  benefitType: TbenefitType;
+
   result?: {
-      summary: string
-      score?: number
-      recommendation?: string
-  }
-  answers: Record<string, string>
-  session?: TuserSession | null
-  content: TbenefitPdfContent
-}
+    summary: string;
+    score?: number;
+    recommendation?: string;
+    metrics?: TbenefitRoiMetrics;
+  };
+
+  answers: Record<string, string>;
+  session?: TuserSession | null;
+  content: TbenefitPdfContent;
+};
 
 export type TbenefitPdfContent = {
   benefit_type: string
