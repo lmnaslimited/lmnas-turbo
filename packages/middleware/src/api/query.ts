@@ -462,6 +462,7 @@ export class clQueryHome extends clQuery<ThomePageSource> {
             href
             icon
             formMode
+            benefitMode
             description
             variant
           }

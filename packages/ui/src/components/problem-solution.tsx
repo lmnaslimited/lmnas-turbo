@@ -8,18 +8,17 @@ import { getIconComponent } from "@repo/ui/lib/icon";
 
 import type {
   Tbutton,
-  TformMode,
   TproblemSolutionSection,
 } from "@repo/middleware/types";
 
 type TproblemSolutionProps = {
   idData: TproblemSolutionSection;
-  onFormButtonClick: (mode: TformMode, label: string) => void;
+  onButtonClick: (button: Tbutton) => void;
 };
 
 export default function ProblemSolution({
   idData,
-  onFormButtonClick,
+  onButtonClick,
 }: TproblemSolutionProps) {
   const [lActiveProblemIndex, setActiveProblemIndex] = useState(0);
   const [lExpandedSubProblem, setExpandedSubProblem] = useState<number | null>(
@@ -123,38 +122,31 @@ export default function ProblemSolution({
                         {iSubProblem.solutionDescription}
                       </p>
 
-                      <div className={styles.solutionAction}>
-                        {iSubProblem.button.href ? (
-                          <Button
-                            asChild
-                            size="lg"
-                            className="gap-3"
-                            variant={iSubProblem.button.variant ?? "default"}
-                          >
-                            <Link href={iSubProblem.button.href}>
-                              {iSubProblem.button.label}
-                              {fnRenderIcon(iSubProblem.button.icon)}
-                            </Link>
-                          </Button>
-                        ) : (
-                          <Button
-                            size="lg"
-                            className="gap-3"
-                            variant={iSubProblem.button.variant ?? "default"}
-                            onClick={() => {
-                              if (iSubProblem.button.formMode) {
-                                onFormButtonClick(
-                                  iSubProblem.button.formMode,
-                                  iSubProblem.button.label ?? "Learn More"
-                                );
-                              }
-                            }}
-                          >
-                            {iSubProblem.button.label}
-                            {fnRenderIcon(iSubProblem.button.icon)}
-                          </Button>
-                        )}
-                      </div>
+<div className={styles.solutionAction}>
+  {iSubProblem.button.href ? (
+    <Button
+      asChild
+      size="lg"
+      className="gap-3"
+      variant={iSubProblem.button.variant ?? "default"}
+    >
+      <Link href={iSubProblem.button.href}>
+        {iSubProblem.button.label}
+        {fnRenderIcon(iSubProblem.button.icon)}
+      </Link>
+    </Button>
+  ) : (
+    <Button
+      size="lg"
+      className="gap-3"
+      variant={iSubProblem.button.variant ?? "default"}
+      onClick={() => onButtonClick(iSubProblem.button)}
+    >
+      {iSubProblem.button.label}
+      {fnRenderIcon(iSubProblem.button.icon)}
+    </Button>
+  )}
+</div>
                     </div>
                   </div>
                 </div>

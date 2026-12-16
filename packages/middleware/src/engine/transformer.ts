@@ -442,6 +442,32 @@ export class clBenefitCreatorChatTransformer extends clTransformer<
     idBenefitChatData: TbenefitChatSource,
   ): Promise<TbenefitChatTarget> {
     this.targetData = idBenefitChatData
+    return this.targetData
+  }
+
+  constructor(iContentType: string) {
+    super(iContentType)
+  }
+}
+
+// clBenefitPdfContentTransformer transformer
+export class clBenefitPdfContentTransformer extends clTransformer<
+  TbenefitPdfContentSource,
+  TbenefitPdfContentTarget
+> {
+  async performTransformation(
+    idBenefitPdfData: TbenefitPdfContentSource,
+  ): Promise<TbenefitPdfContentTarget> {
+    this.targetData = idBenefitPdfData
+    return this.targetData
+  }
+
+  constructor(iContentType: string) {
+    super(iContentType)
+  }
+}
+
+// Blog home transformer
 export class clBlogHomeTransformer extends clTransformer<
   TblogPageSource,
   TblogPageTarget
@@ -452,39 +478,45 @@ export class clBlogHomeTransformer extends clTransformer<
     this.targetData = idSourceData
     return this.targetData
   }
+
   constructor(iContentType: string) {
     super(iContentType)
   }
 }
 
-// clBenefitPdfContentTransformer transformer
-export class clBenefitPdfContentTransformer extends clTransformer<
-TbenefitPdfContentSource,
-TbenefitPdfContentTarget
-> {
-  async performTransformation(
-    idBenefitPdfData: TbenefitPdfContentSource,
-  ): Promise<TbenefitPdfContentTarget> {
-    this.targetData = idBenefitPdfData
+// Blog article transformer
 export class clBlogArticleTransformer extends clTransformer<
   TblogArticleSource,
-  TblogArticleTarget>{
+  TblogArticleTarget
+> {
   async performTransformation(
     idSourceData: TblogArticleSource,
   ): Promise<TblogArticleTarget> {
     this.targetData = idSourceData
     return this.targetData
-  }}
+  }
 
+  constructor(iContentType: string) {
+    super(iContentType)
+  }
+}
+
+// Banner transformer
 export class clBannerTransformer extends clTransformer<
   TbannerSource,
-  TbannerTarget>{
+  TbannerTarget
+> {
   async performTransformation(
     idSourceData: TbannerSource,
   ): Promise<TbannerTarget> {
     this.targetData = idSourceData
     return this.targetData
-}}
+  }
+
+  constructor(iContentType: string) {
+    super(iContentType)
+  }
+}
 
 // Transformer class for Login and Sign Up data
 export class clLoginTransformer extends clTransformer<
