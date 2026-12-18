@@ -3521,6 +3521,7 @@ export class clQueryBenefitCreatorPdf extends clQuery<TbenefitPdfContent>{
           header {
             title
           }
+          title
           list {
             description
           }

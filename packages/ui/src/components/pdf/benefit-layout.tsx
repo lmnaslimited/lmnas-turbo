@@ -55,13 +55,13 @@ const styles = {
     marginBottom: 12,
   },
 
-  metricCard: {
-    width: "48%",
-    padding: 12,
-    backgroundColor: "#f3f4f6",
-    borderRadius: 7,
-    marginBottom: 10,
-  },
+metricCard: {
+  width: "31.5%",
+  padding: 10,
+  backgroundColor: "#f3f4f6",
+  borderRadius: 7,
+  marginBottom: 10,
+},
 
   metricLabel: {
     fontSize: 9,
@@ -148,6 +148,139 @@ const formatTimeRange = (range: { min: number; max: number }) => {
   return `${formatMinutes(range.min)} – ${formatMinutes(range.max)}`;
 };
 
+
+/**
+ * Compares manual quotation time with estimated LENS CPQ processing time.
+ * Both bars use the same scale; the CPQ duration is also stated numerically
+ * so the small proportional bar remains understandable.
+ */
+function QuotationTimeChart(idProps: {
+  manualMinutes: number;
+  cpqMinMinutes: number;
+  cpqMaxMinutes: number;
+}) {
+  const LManualMinutes = Math.max(0, idProps.manualMinutes);
+  const LCpqMaxMinutes = Math.max(0, idProps.cpqMaxMinutes);
+  const LCpqWidthPercentage =
+    LManualMinutes > 0
+      ? Math.min(100, (LCpqMaxMinutes / LManualMinutes) * 100)
+      : 0;
+
+  return (
+    <View
+      style={{
+        padding: 14,
+        marginTop: 4,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: "#e5e7eb",
+        borderRadius: 8,
+      }}
+      wrap={false}
+    >
+      <Text style={styles.subsectionTitle}>
+        Quotation Processing Time Comparison
+      </Text>
+      <Text style={{ ...styles.mutedText, marginBottom: 12 }}>
+        Manual and LENS CPQ times are shown against the same scale.
+      </Text>
+
+      <View style={{ marginBottom: 12 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            marginBottom: 5,
+          }}
+        >
+          <Text style={styles.bodyText}>Current manual process</Text>
+          <Text style={{ ...styles.bodyText, fontWeight: 700 }}>
+            {formatMinutes(LManualMinutes)}
+          </Text>
+        </View>
+        <View
+          style={{
+            height: 13,
+            width: "100%",
+            backgroundColor: "#e5e7eb",
+            borderRadius: 7,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              height: 13,
+              width: "100%",
+              backgroundColor: "#64748b",
+              borderRadius: 7,
+            }}
+          />
+        </View>
+      </View>
+
+      <View style={{ marginBottom: 10 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            marginBottom: 5,
+          }}
+        >
+          <Text style={styles.bodyText}>Estimated LENS CPQ process</Text>
+          <Text style={{ ...styles.bodyText, fontWeight: 700, color: "#15803d" }}>
+            {formatTimeRange({
+              min: idProps.cpqMinMinutes,
+              max: idProps.cpqMaxMinutes,
+            })}
+          </Text>
+        </View>
+        <View
+          style={{
+            height: 13,
+            width: "100%",
+            backgroundColor: "#e5e7eb",
+            borderRadius: 7,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              height: 13,
+              width: `${LCpqWidthPercentage}%`,
+              minWidth: LCpqWidthPercentage > 0 ? 2 : 0,
+              backgroundColor: "#16a34a",
+              borderRadius: 7,
+            }}
+          />
+        </View>
+      </View>
+
+      <View
+        style={{
+          padding: 10,
+          marginTop: 5,
+          backgroundColor: "#f0fdf4",
+          borderRadius: 6,
+        }}
+      >
+        <Text style={{ fontSize: 9, color: "#166534", fontWeight: 700 }}>
+          LENS CPQ estimated processing time
+        </Text>
+        <Text style={{ fontSize: 15, color: "#15803d", fontWeight: 700 }}>
+          {formatTimeRange({
+            min: idProps.cpqMinMinutes,
+            max: idProps.cpqMaxMinutes,
+          })}
+        </Text>
+        <Text style={{ fontSize: 8, color: "#4b5563", marginTop: 3 }}>
+          The CPQ bar is proportionally small because both processes use the
+          same time scale.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export function BenefitPdfDocument({
   idData,
   idContent,
@@ -231,7 +364,8 @@ export function BenefitPdfDocument({
                     fontSize: 27,
                     fontWeight: 700,
                     color: "#1d4ed8",
-                    marginBottom: 8,
+                    marginBottom: 12,
+                    lineHeight: 1.2,
                   }}
                 >
                   {formatRange(
@@ -240,9 +374,17 @@ export function BenefitPdfDocument({
                   )}
                 </Text>
 
-                <Text style={styles.bodyText}>
-                  {LResult?.summary}
-                </Text>
+                <View style={{ marginTop: 4 }}>
+                  <Text
+                    style={{
+                      ...styles.bodyText,
+                      fontSize: 9,
+                      lineHeight: 1.7,
+                    }}
+                  >
+                    {LResult?.summary}
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -252,8 +394,15 @@ export function BenefitPdfDocument({
                 Your Current Process
               </Text>
 
-              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
-                <View style={styles.metricCard}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "nowrap",
+                        justifyContent: "space-between",
+                        alignItems: "stretch",
+                      }}
+                    >                
+                  <View style={styles.metricCard}>
                   <Text style={styles.metricLabel}>
                     Manual Quotation Preparation
                   </Text>
@@ -341,6 +490,12 @@ export function BenefitPdfDocument({
                   )}
                 </Text>
               </View>
+
+              <QuotationTimeChart
+                manualMinutes={LOverall.manualQuotationTimeMinutes}
+                cpqMinMinutes={LOverall.lensCpqQuotationTimeMinutes.min}
+                cpqMaxMinutes={LOverall.lensCpqQuotationTimeMinutes.max}
+              />
 
               <View
                 style={{
@@ -523,18 +678,6 @@ export function BenefitPdfDocument({
                 </Text>
 
                 <Text style={styles.bodyText}>
-                  • Total stage allocation weight:{" "}
-                  {formatNumber(
-                    LMetrics.assumptions.totalAllocationWeight
-                  )}
-                </Text>
-
-                <Text style={styles.bodyText}>
-                  • Allocation method:{" "}
-                  {LMetrics.assumptions.allocationMethod}
-                </Text>
-
-                <Text style={styles.bodyText}>
                   • CPQ timing method:{" "}
                   {LMetrics.assumptions.cpqTimeMethod}
                 </Text>
@@ -549,26 +692,7 @@ export function BenefitPdfDocument({
               </Text>
             </View>
 
-            {/* RECOMMENDATION */}
-            <View style={{ marginBottom: 24 }}>
-              <Text style={styles.sectionTitle}>
-                Recommendation
-              </Text>
 
-              <View
-                style={{
-                  padding: 15,
-                  backgroundColor: "#f0fdf4",
-                  borderRadius: 7,
-                  borderLeftWidth: 4,
-                  borderLeftColor: "#16a34a",
-                }}
-              >
-                <Text style={styles.bodyText}>
-                  {LResult?.recommendation}
-                </Text>
-              </View>
-            </View>
           </>
         ) : (
           <>
@@ -736,6 +860,57 @@ export function BenefitPdfDocument({
           </>
         )}
 
+        {/* RECOMMENDATION / NEXT STEPS */}
+        {isRoiCalculator ? (
+          <View style={{ marginBottom: 24 }}>
+            <Text style={styles.sectionTitle}>{idContent.nextSteps.header.title}</Text>
+            <View
+              style={{
+                padding: 15,
+                backgroundColor: "#f0fdf4",
+                borderRadius: 7,
+                borderLeftWidth: 4,
+                borderLeftColor: "#16a34a",
+                marginBottom: 12,
+              }}
+            >
+              <Text style={styles.bodyText}>
+                {idContent?.nextSteps?.title}
+              </Text>
+            </View>
+
+            {idContent?.nextSteps?.list?.map((item, index) => (
+              <Text
+                key={index}
+                style={{
+                  ...styles.bodyText,
+                  marginBottom: 7,
+                }}
+              >
+                • {item.description}
+              </Text>
+            ))}
+          </View>
+        ) : (
+          <View style={{ marginBottom: 28 }}>
+            <Text style={styles.sectionTitle}>
+              {idContent?.nextSteps?.header?.title}
+            </Text>
+
+            {idContent?.nextSteps?.list?.map((item, index) => (
+              <Text
+                key={index}
+                style={{
+                  ...styles.bodyText,
+                  marginBottom: 7,
+                }}
+              >
+                • {item.description}
+              </Text>
+            ))}
+          </View>
+        )}
+
         {/* CTA SECTION */}
         <View
           style={{
@@ -772,25 +947,6 @@ export function BenefitPdfDocument({
                 {button.label}
               </Text>
             </Link>
-          ))}
-        </View>
-
-        {/* NEXT STEPS */}
-        <View style={{ marginBottom: 28 }}>
-          <Text style={styles.sectionTitle}>
-            {idContent?.nextSteps?.header?.title}
-          </Text>
-
-          {idContent?.nextSteps?.list?.map((item, index) => (
-            <Text
-              key={index}
-              style={{
-                ...styles.bodyText,
-                marginBottom: 7,
-              }}
-            >
-              • {item.description}
-            </Text>
           ))}
         </View>
 
