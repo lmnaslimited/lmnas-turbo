@@ -1456,3 +1456,192 @@ export type TEnvTarget = {
     platformToken: string
   }
 }
+
+// ======================
+
+export type TchatRole = "assistant" | "user" | "system"
+
+export type TchatMessage = {
+  id: string
+  role: TchatRole
+  content: string
+  timestamp: number
+}
+
+export const LBenefitAnswerSchema = z.object({
+  questionId: z.string().min(1),
+  value: z.union([z.string(), z.number()]),
+})
+
+export const LBenefitRunRequestSchema = z.object({
+  benefitType: z.string().min(1),
+  sessionId: z.string().min(1),
+  answers: z.array(LBenefitAnswerSchema).min(1),
+  stage: z.enum(["standard_completed", "followup"]),
+})
+
+export const LN8NResultSchema = z.object({
+  followup_required: z.boolean(),
+
+  followupQuestions: z
+    .array(
+      z.object({
+        id: z.string(),
+        prompt: z.string(),
+      })
+    )
+    .optional(),
+
+  result: z
+    .object({
+      score: z.number().optional(),
+      summary: z.string(),
+      recommendation: z.string().optional(),
+
+      metrics: z
+        .object({
+          customerInputs: z.object({
+            totalQuotePreparationTime: z.number(),
+            monthlyQuoteVolume: z.number(),
+            employeesInvolved: z.number(),
+          }),
+
+          assumptions: z.object({
+            workingMinutesPerDay: z.number(),
+            totalAllocationWeight: z.number(),
+            allocationMethod: z.string(),
+            cpqTimeMethod: z.string(),
+          }),
+
+          overall: z.object({
+            manualQuotationTimeMinutes: z.number(),
+
+            lensCpqQuotationTimeMinutes: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            timeSavedPerQuotationMinutes: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            overallImprovementPercentage: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            monthlyTimeSavedHours: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            annualTimeSavedHours: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            monthlyTimeSavedWorkingDays: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            annualTimeSavedWorkingDays: z.object({
+              min: z.number(),
+              max: z.number(),
+            }),
+
+            potentialQuotationCapacityIncreasePercentage: z
+              .object({
+                min: z.number(),
+                max: z.number(),
+              })
+              .optional(),
+          }),
+
+          stageComparison: z.array(
+            z.object({
+              activity: z.string(),
+              allocationWeight: z.number(),
+              manualTimeMinutes: z.number(),
+              manualTimeHours: z.number(),
+
+              lensCpqTimeMinutes: z.object({
+                min: z.number(),
+                max: z.number(),
+              }),
+
+              timeSavedMinutes: z.object({
+                min: z.number(),
+                max: z.number(),
+              }),
+
+              improvementPercentage: z.object({
+                min: z.number(),
+                max: z.number(),
+              }),
+            })
+          ),
+        })
+        .optional(),
+    })
+    .optional(),
+});
+
+export type TbenefitRunRequest = z.infer<typeof LBenefitRunRequestSchema>
+export type Tn8NResult = z.infer<typeof LN8NResultSchema>
+
+// export const LBenefitAnswerSchema = z.object({
+//   questionId: z.string().min(1),
+//   value: z.union([z.string(), z.number()]),
+// })
+
+// export const LBenefitRunRequestSchema = z.object({
+//   benefitType: z.string().min(1),
+//   sessionId: z.string().min(1),
+//   answers: z.array(LBenefitAnswerSchema).min(1),
+//   stage: z.enum(["standard_completed", "followup"]),
+// })
+
+
+export type TworkflowStatus = "idle" | "discovering" | "running" | "completed"
+
+
+
+export type TdiscoveryQuestion = {
+  questionid: string
+  question: string
+  options?: string[]
+  inputType: "text" | "number" | "options"
+  key: string
+}
+
+export type TbenefitResult = {
+  analysis: string
+  score: number
+  recommendation: string
+  northStarAction: string
+}
+
+export interface TuserSession {
+  sessionId: string
+  anonymousId: string
+  identity?: {
+    name: string
+    email: string
+    lensLeadId?: string
+  }
+  enrichment?: {
+    ip?: string
+    city?: string
+    region?: string
+    country?: string
+    org?: string
+    enrichedAt?: string
+  }
+  benefitHistory?: {
+    benefitType: string
+    lastCalculatedAt: string
+    lastScore?: number
+  }[]
+}
