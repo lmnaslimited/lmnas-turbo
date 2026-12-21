@@ -1911,6 +1911,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -1939,6 +1940,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         icon
       }
     }
@@ -1952,6 +1954,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         href
         variant
         formMode
+        benefitMode
       }
     }
     solutionsCard {
@@ -1973,6 +1976,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -2007,6 +2011,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -2039,6 +2044,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -2120,6 +2126,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -2154,6 +2161,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         icon
       }
     }
@@ -2188,6 +2196,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -2235,6 +2244,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
@@ -2267,6 +2277,7 @@ export class clQueryProducts extends clQuery<TproductsPageSource> {
         label
         href
         formMode
+        benefitMode
         variant
         icon
       }
